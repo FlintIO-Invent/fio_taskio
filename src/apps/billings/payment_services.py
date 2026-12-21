@@ -7,6 +7,7 @@ from uuid import UUID, uuid5
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
+from apps.businesses.currency import CURRENCY_QUANTA
 from apps.businesses.models import Business, BusinessSubscription, BusinessUser
 from apps.businesses.utils import BILLING_MANAGE_ROLES, BILLING_VIEW_ROLES, OWNER_ADMIN_ROLES
 from apps.crm.models import ActivityLog
@@ -15,9 +16,6 @@ from apps.crm.services import log_activity
 from .models import Invoice, InvoicePayment
 
 ACCOUNTING_ROLES = (*OWNER_ADMIN_ROLES, BusinessUser.Role.ACCOUNTANT)
-# Every currently supported workspace currency has two minor-unit decimals.
-# Unsupported currencies fail closed instead of inheriting an arbitrary precision.
-CURRENCY_QUANTA = {code: Decimal("0.01") for code in ("USD", "XCD", "EUR", "ANG")}
 
 
 def money(value, currency):

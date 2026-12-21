@@ -1,0 +1,136 @@
+{
+  "result": "pass",
+  "scope": "Motionmate Logistics synthetic design prototype",
+  "browser": "Chrome/150.0.7871.125",
+  "viewport_widths_px": [
+    1440,
+    768,
+    390
+  ],
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "screen_scenarios": 37,
+  "responsive_checks": 222,
+  "focused_responsive_rechecks": 120,
+  "role_checks": 7,
+  "reflow_at_320_px": 3,
+  "shipment_composition_checks": 1,
+  "minimum_semantic_text_contrast_ratio": 6.23,
+  "journeys": [
+    "Shared launcher registration, gallery link, scenario and theme",
+    "Keyboard skip link, navigation drawer and Escape focus",
+    "Stale comparison, confirmation and exact retry",
+    "Fixed manual and catalogue examples",
+    "Staff and restricted permission states",
+    "Rate validation, confirmation focus and publication",
+    "Owner activation and single-currency deactivation",
+    "Incompatible draft, explicit one-draft confirmation and saved USD document summary",
+    "Receipt recording and connected paid invoice",
+    "Refund safeguard and restricted financial totals"
+  ],
+  "decimal_fixture_checks": {
+    "fixed_quotes": 11,
+    "refreshed_inputs": 3,
+    "confirmed_tax_rounding": 1
+  },
+  "screenshots": [
+    {
+      "file": "settings-on-1440-light.png",
+      "image_width": 1440,
+      "image_height": 900
+    },
+    {
+      "file": "settings-single-390-light.png",
+      "image_width": 390,
+      "image_height": 844
+    },
+    {
+      "file": "rates-history-1440-dark.png",
+      "image_width": 1425,
+      "image_height": 1150
+    },
+    {
+      "file": "locations-inherit-768-light.png",
+      "image_width": 768,
+      "image_height": 1024
+    },
+    {
+      "file": "catalogue-populated-1440-light.png",
+      "image_width": 1440,
+      "image_height": 900
+    },
+    {
+      "file": "service-verify-768-dark.png",
+      "image_width": 768,
+      "image_height": 1024
+    },
+    {
+      "file": "registration-charges-390-light.png",
+      "image_width": 390,
+      "image_height": 844
+    },
+    {
+      "file": "review-reviewed-1440-light.png",
+      "image_width": 1440,
+      "image_height": 900
+    },
+    {
+      "file": "review-shipment-768-light.png",
+      "image_width": 768,
+      "image_height": 1024
+    },
+    {
+      "file": "review-stale-390-dark.png",
+      "image_width": 390,
+      "image_height": 844
+    },
+    {
+      "file": "review-stale-390-dark-full.png",
+      "image_width": 375,
+      "image_height": 1843
+    },
+    {
+      "file": "review-manual-768-dark.png",
+      "image_width": 768,
+      "image_height": 1024
+    },
+    {
+      "file": "grouping-mixed-1440-light.png",
+      "image_width": 1440,
+      "image_height": 900
+    },
+    {
+      "file": "grouping-rounding-768-dark.png",
+      "image_width": 768,
+      "image_height": 1024
+    },
+    {
+      "file": "invoice-issued-390-light.png",
+      "image_width": 375,
+      "image_height": 1498
+    },
+    {
+      "file": "payment-record-390-dark.png",
+      "image_width": 390,
+      "image_height": 844
+    },
+    {
+      "file": "refund-fee-review-768-light.png",
+      "image_width": 768,
+      "image_height": 1024
+    },
+    {
+      "file": "dashboard-populated-1440-dark.png",
+      "image_width": 1440,
+      "image_height": 900
+    }
+  ],
+  "limitations": [
+    "Synthetic interactions only. Browser checked local static GET requests.",
+    "axe was unavailable. Accessibility evidence includes browser-computed checks and selected keyboard paths.",
+    "Real Django/browser, PDF and authenticated workflow acceptance is pending separate authorization."
+  ],
+  "focused_capture_rechecks": 12
+}

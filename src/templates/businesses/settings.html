@@ -76,7 +76,10 @@
             <a class="nav-link" href="#business-address"><span class="fa-solid fa-location-dot" aria-hidden="true"></span>Business address</a>
             <a class="nav-link" href="#regional-defaults"><span class="fa-solid fa-globe" aria-hidden="true"></span>Regional defaults</a>
             <a class="nav-link" href="#invoice-defaults"><span class="fa-solid fa-file-invoice" aria-hidden="true"></span>Invoice defaults</a>
-            {% if business.vertical == 'LOGISTICS' %}<a class="nav-link" href="#logistics-defaults"><span class="fa-solid fa-ship" aria-hidden="true"></span>Carriers and vessels</a>{% endif %}
+            {% if business.vertical == 'LOGISTICS' %}
+              <a class="nav-link" href="#pricing-currencies"><span class="fa-solid fa-coins" aria-hidden="true"></span>Pricing &amp; Currencies</a>
+              <a class="nav-link" href="#logistics-defaults"><span class="fa-solid fa-ship" aria-hidden="true"></span>Carriers and vessels</a>
+            {% endif %}
             {% endif %}
             <a class="nav-link" href="#my-account"><span class="fa-solid fa-user" aria-hidden="true"></span>My account</a>
             <a class="nav-link" href="#security"><span class="fa-solid fa-shield-halved" aria-hidden="true"></span>Security</a>
@@ -185,6 +188,7 @@
         </section>
       </form>
       {% if business.vertical == 'LOGISTICS' %}
+        {% include 'businesses/includes/pricing_currency_settings.html' %}
         {% include 'businesses/includes/logistics_transport_names.html' %}
       {% endif %}
       {% endif %}

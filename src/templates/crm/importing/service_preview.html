@@ -1,10 +1,12 @@
 {% extends "crm/services/data_import/base.html" %}
+{% load static %}
+{% block page_assets %}{{ block.super }}{% if preview.currency_context %}<link rel="stylesheet" href="{% static 'assets/css/logistics-service-currency-import.css' %}">{% endif %}{% endblock %}
 
 {% block content %}
 {% if current_business.vertical == 'SERVICE' %}
 {% include "crm/services/data_import/service_preview.html" %}
 {% else %}
-<div class="content">
+<div class="content{% if preview.currency_context %} logistics-service-currency-import{% endif %}">
   <nav class="mb-3" aria-label="breadcrumb">
     <ol class="breadcrumb mb-0">
       <li class="breadcrumb-item"><a href="{% url 'business_service_list' %}">Services</a></li>
@@ -25,27 +27,29 @@
     {% endif %}
   </div>
 
+  {% for message in messages %}<p class="alert alert-subtle-danger" role="alert">{{ message }}</p>{% endfor %}
+
   {% if preview.ready %}
-    <div class="alert alert-success" role="status">
+    <div class="alert {% if preview.currency_context %}alert-subtle-success text-body-emphasis{% else %}alert-success{% endif %}" role="status">
       <h3 class="h5 alert-heading">Ready to confirm</h3>
-      <p class="mb-0">Review the summary and row results below. MotionMate will use this server-side preview when you confirm.</p>
+      <p class="mb-0">Review the summary and row results below. MotionMate will use this server-side preview when you confirm.{% if preview.currency_context %} <a class="link-body-emphasis text-decoration-underline" href="#service-import-rows">Review rows</a>{% endif %}</p>
     </div>
   {% else %}
-    <div class="alert alert-warning" role="alert">
+    <div class="alert {% if preview.currency_context %}alert-subtle-warning text-body-emphasis{% else %}alert-warning{% endif %}" role="alert">
       <h3 class="h5 alert-heading">This import cannot continue yet</h3>
       <p class="mb-0">Fix every row marked Review or Error, then upload a revised CSV. No services or categories have been saved.</p>
     </div>
   {% endif %}
 
   {% if file_issues %}
-    <div class="alert alert-danger" role="alert">
+    <div class="alert {% if preview.currency_context %}alert-subtle-danger text-body-emphasis{% else %}alert-danger{% endif %}" role="alert">
       <h3 class="h5 alert-heading">Blocking file issues</h3>
       <ul class="mb-0">{% for issue in file_issues %}<li>{% include "crm/importing/includes/issue.html" with issue=issue only %}</li>{% endfor %}</ul>
       <p class="mt-2 mb-0">Download the current template, copy your data beneath its headers, and upload the corrected CSV.</p>
     </div>
   {% endif %}
   {% if summary.warning_count or summary.review_count %}
-    <div class="alert alert-warning" role="alert">
+    <div class="alert {% if preview.currency_context %}alert-subtle-warning text-body-emphasis{% else %}alert-warning{% endif %}" role="alert">
       <h3 class="h5 alert-heading">Warnings and review rows</h3>
       <p class="mb-0">Review rows need your attention in the source CSV before confirmation. Warnings explain how MotionMate interpreted a value.</p>
     </div>
@@ -64,16 +68,22 @@
   {% include "crm/importing/includes/status_key.html" with show_update=1 %}
   <div class="card border-0 shadow-sm">
     <div class="card-body p-0">
-      <div class="table-responsive position-relative">
+      <div class="table-responsive position-relative"{% if preview.currency_context %} id="service-import-rows" role="region" aria-label="Service import row results" tabindex="0"{% endif %}>
         <table class="table table-hover align-middle mb-0">
           <caption class="visually-hidden">Service import row-by-row results</caption>
-          <thead><tr><th scope="col">Row</th><th scope="col">Service</th><th scope="col">Price</th><th scope="col">External code</th><th scope="col">Category</th><th scope="col">Validation status</th><th scope="col">Changes and notes</th><th scope="col">Issues</th></tr></thead>
+          <thead><tr><th scope="col">Row</th><th scope="col">Service</th><th scope="col">{% if preview.currency_context %}Original price and tax{% else %}Price{% endif %}</th><th scope="col">External code</th><th scope="col">Category</th><th scope="col">Validation status</th><th scope="col">Changes and notes</th><th scope="col">Issues</th></tr></thead>
           <tbody>
             {% for row in preview_rows %}
               <tr>
                 <td>{{ row.row_number }}</td>
                 <td>{{ row.display.name|default:"—" }}</td>
-                <td>{{ row.display.unit_price|default:"—" }}</td>
+                <td>
+                  <span class="text-nowrap">{{ row.display.unit_price|default:"—" }}{% if preview.currency_context and row.display.currency %} {{ row.display.currency }}{% endif %}</span>
+                  {% if preview.currency_context %}
+                    {% if row.display.tax_rate %}<div>Catalogue tax {{ row.display.tax_rate }}%</div>{% endif %}
+                    <div class="text-body-secondary">{{ row.display.currency_status|default:"Currency not verified" }}</div>
+                  {% endif %}
+                </td>
                 <td>{{ row.display.external_code|default:"—" }}</td>
                 <td>{% if row.category %}{{ row.category.display }}{% else %}{{ row.display.category|default:"—" }}{% endif %}</td>
                 <td>{% include "crm/importing/includes/status_badge.html" with status=row.status %}</td>
@@ -99,9 +109,19 @@
       {% if job.status == "ready" and preview.ready %}
         <p><strong>{{ summary.create_count }}</strong> services will be created. <strong>{{ summary.update_count }}</strong> services will be updated.</p>
         <p class="text-body-tertiary">Confirmation uses the reviewed server-side data above. Import rows cannot be edited in the browser.</p>
-        <form class="d-inline" method="post" action="{% url 'business_service_import_execute' job.id %}">
+        <form class="{% if preview.requires_currency_confirmation %}mb-3{% else %}d-inline{% endif %}" method="post" action="{% url 'business_service_import_execute' job.id %}">
           {% csrf_token %}
-          <button class="btn btn-primary" type="submit">Confirm Service Import</button>
+          {% if preview.requires_currency_confirmation %}
+          <div class="mb-3">
+            <label for="currency-change-reason" class="form-label">Tariff source or reason for these currency changes</label>
+            <input id="currency-change-reason" class="form-control" name="currency_reason" maxlength="160" required>
+          </div>
+          <div class="d-flex align-items-start gap-2 mb-3">
+            <input type="checkbox" id="confirm-original-currency" class="form-check-input flex-shrink-0 mt-1" name="confirm_currency_changes" required>
+            <label for="confirm-original-currency" class="form-check-label">I verified the original amount and currency of every changed pair shown above.</label>
+          </div>
+          {% endif %}
+          <button class="btn {% if preview.currency_context %}btn-dark border border-translucent{% else %}btn-primary{% endif %}" type="submit">Confirm Service Import</button>
         </form>
       {% else %}
         <p class="text-body-tertiary">Confirmation is unavailable until blocking issues are resolved.</p>

@@ -93,16 +93,29 @@
     </div>
   </div>
 
+  {% if original_catalogue_prices %}
+    <form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+      <div><label class="form-label" for="estimate-currency">Optional estimate currency</label>
+        <select id="estimate-currency" name="estimate_currency" class="form-select">
+          <option value="">Original amounts only</option>
+          {% for code in estimate_codes %}<option value="{{ code }}"{% if code == estimate_currency %} selected{% endif %}>{{ code }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-phoenix-secondary text-body-emphasis" type="submit">Apply</button>
+    </form>
+    {% if estimate_currency_invalid %}<p class="text-warning" role="status">Choose an active currency to show estimates.</p>{% endif %}
+    {% if estimate_currency %}<p class="text-body-secondary">Estimates in {{ estimate_currency }}{% if estimate_rate_version %} · Published rate version {{ estimate_rate_version.number }}{% endif %}. Review the amount when adding a charge.</p>{% endif %}
+  {% endif %}
   <div class="card border-0 shadow-sm mb-4">
     <div class="card-body p-0">
       {% if services %}
-        <div class="table-responsive">
+        <div class="table-responsive"{% if original_catalogue_prices %} role="region" aria-label="Service catalogue" tabindex="0"{% endif %}>
           <table class="table align-middle mb-0">
             <thead>
               <tr>
                 <th class="ps-4">Service</th>
                 <th>Category</th>
-                <th>Unit Price</th>
+                <th>{% if original_catalogue_prices %}Original unit price{% else %}Unit Price{% endif %}</th>
                 <th>Tax Rate</th>
                 {% if business.vertical != 'LOGISTICS' %}<th>Booking</th>{% endif %}
                 <th>Status</th>
@@ -126,7 +139,15 @@
                       <span class="text-body-tertiary">Uncategorized</span>
                     {% endif %}
                   </td>
-                  <td>{{ service.unit_price|money:business }}</td>
+                  {% if original_catalogue_prices %}
+                    <td>
+                      {% if service.original_currency %}<span class="text-nowrap">{{ service.original_currency }} {{ service.unit_price|floatformat:2 }}</span>
+                      {% else %}<span class="badge badge-phoenix badge-phoenix-warning">Currency unverified</span>{% endif %}
+                      {% if estimate_currency and service.is_active and service.original_currency %}
+                        <div class="text-body-secondary small">{% if service.estimate is not None %}Estimate {{ estimate_currency }} {{ service.estimate|floatformat:2 }}{% else %}Estimate unavailable{% endif %}</div>
+                      {% endif %}
+                    </td>
+                  {% else %}<td>{{ service.unit_price|money:business }}</td>{% endif %}
                   <td>{{ service.tax_rate|floatformat:2 }}%</td>
                   {% if business.vertical != 'LOGISTICS' %}
                   <td>

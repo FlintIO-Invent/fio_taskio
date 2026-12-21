@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pricing &amp; Currencies prototype screenshots · Motionmate Logistics</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0 auto; padding: 1.25rem; max-width: 84rem; background: Canvas; color: CanvasText; }
+    a { color: LinkText; }
+    h1 { margin-bottom: .25rem; font-size: clamp(1.65rem, 4vw, 2.4rem); line-height: 1.15; }
+    h2 { margin: 0; font-size: 1.05rem; }
+    header p { margin: .75rem 0 1.5rem; }
+    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+    figure { min-width: 0; margin: 0; border: 1px solid GrayText; border-radius: .625rem; overflow: clip; }
+    .image { display: block; min-height: 11rem; background: color-mix(in srgb, Canvas 88%, CanvasText); }
+    img { display: block; width: 100%; height: 11rem; object-fit: contain; object-position: top; }
+    figcaption { display: grid; gap: .4rem; padding: .875rem; }
+    figcaption p { margin: 0; }
+    :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+    .image:focus-visible { outline-offset: -3px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Logistics pricing and currencies</h1>
+    <p><a href="../">Open the interactive prototype</a> · <a href="summary.json">Browser check summary</a></p>
+  </header>
+  <main aria-label="Responsive prototype screenshots">
+    <figure>
+      <a class="image" href="settings-on-1440-light.png"><img loading="lazy" src="settings-on-1440-light.png" alt="Business default, enabled currencies and owner activation controls."></a>
+      <figcaption><h2>Currency settings</h2><p>1440 px · Light</p><a href="../?screen=settings&amp;scenario=on&amp;theme=light">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="settings-single-390-light.png"><img loading="lazy" src="settings-single-390-light.png" alt="One business currency with opt-in setup collapsed."></a>
+      <figcaption><h2>Single-currency settings</h2><p>390 px · Light</p><a href="../?screen=settings&amp;scenario=single&amp;theme=light">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="rates-history-1440-dark.png"><img loading="lazy" src="rates-history-1440-dark.png" alt="Editable draft, active rates and immutable version history. Full page."></a>
+      <figcaption><h2>Exchange rate publication</h2><p>1440 px · Dark</p><a href="../?screen=rates&amp;scenario=history&amp;theme=dark">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="locations-inherit-768-light.png"><img loading="lazy" src="locations-inherit-768-light.png" alt="Facility list and business-default inheritance alongside location details."></a>
+      <figcaption><h2>Operating location</h2><p>768 px · Light</p><a href="../?screen=locations&amp;scenario=inherit&amp;theme=light">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="catalogue-populated-1440-light.png"><img loading="lazy" src="catalogue-populated-1440-light.png" alt="Original tariff amounts and denomination, with an explicit unverified status."></a>
+      <figcaption><h2>Service catalogue</h2><p>1440 px · Light</p><a href="../?screen=catalogue&amp;scenario=populated&amp;theme=light">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="service-verify-768-dark.png"><img loading="lazy" src="service-verify-768-dark.png" alt="Saved original amount and explicit verification controls."></a>
+      <figcaption><h2>Legacy tariff verification</h2><p>768 px · Dark</p><a href="../?screen=service&amp;scenario=verify&amp;theme=dark">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="registration-charges-390-light.png"><img loading="lazy" src="registration-charges-390-light.png" alt="Compact registration steps and the separate charge-review action."></a>
+      <figcaption><h2>Parcel registration</h2><p>390 px · Light</p><a href="../?screen=registration&amp;scenario=charges&amp;theme=light">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="review-reviewed-1440-light.png"><img loading="lazy" src="review-reviewed-1440-light.png" alt="Transaction context and charge inputs alongside the reviewed amount."></a>
+      <figcaption><h2>Parcel price review</h2><p>1440 px · Light</p><a href="../?screen=review&amp;scenario=reviewed&amp;theme=light">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="review-shipment-768-light.png"><img loading="lazy" src="review-shipment-768-light.png" alt="Shared review and saved parcel coverage. Full page."></a>
+      <figcaption><h2>Shipment price review</h2><p>768 px · Light</p><a href="../?screen=review&amp;scenario=reviewed&amp;theme=light&amp;target=shipment">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="review-stale-390-dark.png"><img loading="lazy" src="review-stale-390-dark.png" alt="Previously reviewed and refreshed totals are visible before the form."></a>
+      <figcaption><h2>Stale price warning</h2><p>390 px · Dark</p><a href="../?screen=review&amp;scenario=stale&amp;theme=dark">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="review-stale-390-dark-full.png"><img loading="lazy" src="review-stale-390-dark-full.png" alt="Full mobile flow through the separate confirmation for the refreshed amount."></a>
+      <figcaption><h2>Stale price reconfirmation</h2><p>390 px · Dark</p><a href="../?screen=review&amp;scenario=stale&amp;theme=dark">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="review-manual-768-dark.png"><img loading="lazy" src="review-manual-768-dark.png" alt="The agreed amount is entered in the transaction currency."></a>
+      <figcaption><h2>Manual transaction amount</h2><p>768 px · Dark</p><a href="../?screen=review&amp;scenario=manual&amp;theme=dark">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="grouping-mixed-1440-light.png"><img loading="lazy" src="grouping-mixed-1440-light.png" alt="Saved EUR and USD charge options with one explicit draft action."></a>
+      <figcaption><h2>Mixed-currency invoice selection</h2><p>1440 px · Light</p><a href="../?screen=grouping&amp;scenario=mixed&amp;theme=light">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="grouping-rounding-768-dark.png"><img loading="lazy" src="grouping-rounding-768-dark.png" alt="Separate selections preserve the original tax amounts."></a>
+      <figcaption><h2>Confirmed tax conflict</h2><p>768 px · Dark</p><a href="../?screen=grouping&amp;scenario=rounding&amp;theme=dark">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="invoice-issued-390-light.png"><img loading="lazy" src="invoice-issued-390-light.png" alt="Saved currency and separate charge and payment sections. Full page."></a>
+      <figcaption><h2>Issued invoice</h2><p>390 px · Light</p><a href="../?screen=invoice&amp;scenario=issued&amp;theme=light">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="payment-record-390-dark.png"><img loading="lazy" src="payment-record-390-dark.png" alt="Receipt amount and outstanding balance in the invoice currency."></a>
+      <figcaption><h2>Customer payment</h2><p>390 px · Dark</p><a href="../?screen=payment&amp;scenario=record&amp;theme=dark">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="refund-fee-review-768-light.png"><img loading="lazy" src="refund-fee-review-768-light.png" alt="A foreign-currency fee blocks automated settlement."></a>
+      <figcaption><h2>Cancellation fee review</h2><p>768 px · Light</p><a href="../?screen=refund&amp;scenario=fee-review&amp;theme=light">Open scenario</a></figcaption>
+    </figure>
+    <figure>
+      <a class="image" href="dashboard-populated-1440-dark.png"><img loading="lazy" src="dashboard-populated-1440-dark.png" alt="Invoiced, paid, unpaid and refunded amounts grouped by saved currency."></a>
+      <figcaption><h2>Financial overview</h2><p>1440 px · Dark</p><a href="../?screen=dashboard&amp;scenario=populated&amp;theme=dark">Open scenario</a></figcaption>
+    </figure>
+  </main>
+</body>
+</html>

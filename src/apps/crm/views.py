@@ -36,6 +36,7 @@ from apps.businesses.models import (
     BusinessBookingSettings,
     BusinessSubscription,
     BusinessUser,
+    CurrencyConfiguration,
     SubscriptionAccessMode,
     WeeklyAvailability,
 )
@@ -88,6 +89,7 @@ from .client_capacity import lock_client_capacity_scope
 from .forms import (
     BusinessServiceCSVImportForm,
     BusinessServiceForm,
+    CurrencyBusinessServiceForm,
     LeadClientConversionForm,
     PrivateClientForm,
     PrivateLeadForm,
@@ -120,13 +122,17 @@ from .importing.leads import (
 from .importing.permissions import user_can_import, user_can_view_import_history
 from .importing.preview import database_preview_store, preview_binding_for_job
 from .importing.service_execution import (
+    ServiceImportExecutionCode,
     execute_service_import,
     service_execution_result_from_job,
 )
 from .importing.service_preview import persist_service_preview
 from .importing.services import (
     SERVICE_IMPORT_SCHEMA,
+    SERVICE_IMPORT_VERSIONS,
     SERVICE_TEMPLATE_FIELDS,
+    SERVICE_TEMPLATE_V2_FIELDS,
+    service_import_currency_context,
     validate_service_import,
 )
 from .importing.types import ImportType
@@ -463,8 +469,10 @@ def _business_local_periods(
     return start_of_today, start_of_tomorrow, start_of_month
 
 
-def _service_import_example_rows(business: Business) -> list[dict[str, str]]:
-    return [
+def _service_import_example_rows(
+    business: Business, *, currency_context=None
+) -> list[dict[str, str]]:
+    rows = [
         {
             "name": "Emergency Callout",
             "unit_price": "125.00",
@@ -494,9 +502,28 @@ def _service_import_example_rows(business: Business) -> list[dict[str, str]]:
             "requires_manual_confirmation": "true",
         },
     ]
+    if currency_context is not None:
+        active_codes = currency_context["active"]
+        code = (
+            business.currency if business.currency in active_codes else next(iter(active_codes), "")
+        )
+        names = ("Standard parcel handling", "Standard freight handling")
+        for number, (row, name) in enumerate(zip(rows, names, strict=True), start=1):
+            row.update(
+                name=name,
+                currency=code,
+                description="Example fixed tariff",
+                category="Example freight",
+                external_code=f"EXAMPLE-{number:02}",
+                is_bookable_online="false",
+                default_duration_minutes="",
+                booking_buffer_minutes="",
+                public_description="",
+            )
+    return rows
 
 
-def _service_import_columns() -> list[dict[str, str]]:
+def _service_import_columns(*, currency_context=None) -> list[dict[str, str]]:
     descriptions = {
         "name": "Service name. Missing names use Imported service (row N) on inactive new services.",
         "unit_price": "Decimal service price. Missing prices use 0 on inactive new services.",
@@ -513,6 +540,13 @@ def _service_import_columns() -> list[dict[str, str]]:
             "true/false. Current MotionMate booking flow is manual confirmation."
         ),
     }
+    if currency_context is not None:
+        descriptions.update(
+            name="Service name. Supply it for a new tariff.",
+            unit_price="Original fixed amount, with up to two decimal places and no thousands separators.",
+            currency="Original commercial currency. Use an active workspace code.",
+            is_active="true/false, yes/no, or 1/0.",
+        )
     return [
         {
             "name": field_name,
@@ -521,18 +555,22 @@ def _service_import_columns() -> list[dict[str, str]]:
             ),
             "description": descriptions.get(field_name, "Supported service import field."),
         }
-        for field_name in SERVICE_TEMPLATE_FIELDS
+        for field_name in (
+            SERVICE_TEMPLATE_V2_FIELDS if currency_context is not None else SERVICE_TEMPLATE_FIELDS
+        )
     ]
 
 
-def _service_import_example_csv_text(business: Business) -> str:
+def _service_import_example_csv_text(business: Business, *, currency_context=None) -> str:
     output = io.StringIO()
     writer = csv.DictWriter(
         output,
-        fieldnames=[column["name"] for column in _service_import_columns()],
+        fieldnames=[
+            column["name"] for column in _service_import_columns(currency_context=currency_context)
+        ],
     )
     writer.writeheader()
-    writer.writerows(_service_import_example_rows(business))
+    writer.writerows(_service_import_example_rows(business, currency_context=currency_context))
     return output.getvalue().strip()
 
 
@@ -1911,7 +1949,69 @@ def business_service_list(request: HttpRequest) -> HttpResponse:
             else get_business_module_unavailable_message(current_business, "public_booking")
         ),
     }
+    if current_business.vertical == Business.Vertical.LOGISTICS:
+        configuration = CurrencyConfiguration.objects.filter(
+            business=current_business, is_enabled=True
+        ).first()
+        if configuration is not None:
+            from apps.businesses.currency import convert_unit_price_at_version
+            from apps.businesses.currency_services import active_currency_codes, latest_rate_version
+
+            codes = active_currency_codes(configuration)
+            selected = request.GET.get("estimate_currency", "")
+            version = latest_rate_version(configuration)
+            context.update(
+                original_catalogue_prices=True,
+                estimate_codes=sorted(codes),
+                estimate_currency=selected if selected in codes else "",
+                estimate_currency_invalid=bool(selected and selected not in codes),
+                estimate_rate_version=version,
+            )
+            if selected in codes:
+                for service in services:
+                    service.estimate = None
+                    if (
+                        service.is_active
+                        and service.original_currency in codes
+                        and version
+                        and version.reference_currency in codes
+                    ):
+                        try:
+                            service.estimate = convert_unit_price_at_version(
+                                service.unit_price,
+                                service.original_currency,
+                                selected,
+                                version=version,
+                            ).unit_price
+                        except ValidationError:
+                            pass
     return render(request, "crm/settings/business_service_list.html", context)
+
+
+def _business_service_editor(request, *args, **kwargs):
+    business = request.current_business
+    if business.vertical == Business.Vertical.LOGISTICS:
+        configuration = CurrencyConfiguration.objects.filter(
+            business=business, is_enabled=True
+        ).first()
+        if configuration is not None:
+            return CurrencyBusinessServiceForm(
+                *args, business=business, configuration=configuration, actor=request.user, **kwargs
+            )
+        if request.method == "POST" and "original_currency" in request.POST:
+            raise PermissionDenied("Multi-currency settings changed. Reload the catalogue editor.")
+    return BusinessServiceForm(*args, business=business, **kwargs)
+
+
+def _save_catalogue_service(form):
+    if not form.is_valid():
+        return False
+    try:
+        form.save()
+    except ValidationError as exc:
+        form.add_error(None, "; ".join(exc.messages))
+        return False
+    return True
 
 
 @business_role_required(
@@ -1926,9 +2026,8 @@ def business_service_create(request: HttpRequest) -> HttpResponse:
     current_business = request.current_business
 
     if request.method == "POST":
-        form = BusinessServiceForm(request.POST, business=current_business)
-        if form.is_valid():
-            form.save()
+        form = _business_service_editor(request, request.POST)
+        if _save_catalogue_service(form):
             messages.success(request, "Service created.")
             return redirect("business_service_list")
         messages.error(request, "Please correct the errors below.")
@@ -1943,7 +2042,7 @@ def business_service_create(request: HttpRequest) -> HttpResponse:
             )
             if selected_category is not None:
                 initial["category"] = selected_category.pk
-        form = BusinessServiceForm(business=current_business, initial=initial)
+        form = _business_service_editor(request, initial=initial)
 
     context: dict[str, Any] = {
         "form": form,
@@ -1976,18 +2075,13 @@ def business_service_update(request: HttpRequest, service_id: int) -> HttpRespon
     )
 
     if request.method == "POST":
-        form = BusinessServiceForm(
-            request.POST,
-            instance=service,
-            business=current_business,
-        )
-        if form.is_valid():
-            form.save()
+        form = _business_service_editor(request, request.POST, instance=service)
+        if _save_catalogue_service(form):
             messages.success(request, "Service updated.")
             return redirect("business_service_list")
         messages.error(request, "Please correct the errors below.")
     else:
-        form = BusinessServiceForm(instance=service, business=current_business)
+        form = _business_service_editor(request, instance=service)
 
     context: dict[str, Any] = {
         "form": form,
@@ -2040,38 +2134,48 @@ def business_service_archive(request: HttpRequest, service_id: int) -> HttpRespo
 @require_http_methods(["GET", "POST"])
 def business_service_import(request: HttpRequest) -> HttpResponse:
     current_business = request.current_business
+    currency_context = service_import_currency_context(current_business)
     form = BusinessServiceCSVImportForm(
         request.POST or None,
         request.FILES or None,
+        currency_context=currency_context,
     )
 
     if request.method == "POST" and form.is_valid():
-        validation = validate_service_import(
-            form.cleaned_data["csv_file"],
-            business=current_business,
-        )
-        job = create_import_job(
-            business=current_business,
-            actor=request.user,
-            import_type=ImportType.SERVICES,
-            schema_version=SERVICE_IMPORT_SCHEMA.version,
-            parsed_file=validation.parsed_file,
-        )
-        persist_service_preview(
-            validation,
-            job=job,
-            business=current_business,
-            actor=request.user,
-        )
+        with transaction.atomic():
+            current_business = Business.objects.select_for_update().get(pk=current_business.pk)
+            validation = validate_service_import(
+                form.cleaned_data["csv_file"],
+                business=current_business,
+                legacy_currency=form.cleaned_data.get("legacy_currency"),
+            )
+            job = create_import_job(
+                business=current_business,
+                actor=request.user,
+                import_type=ImportType.SERVICES,
+                schema_version=validation.schema_version,
+                parsed_file=validation.parsed_file,
+            )
+            persist_service_preview(
+                validation,
+                job=job,
+                business=current_business,
+                actor=request.user,
+            )
         return redirect("business_service_import_preview", job_id=job.pk)
 
     context: dict[str, Any] = {
         "business": current_business,
         "form": form,
         "import_limits": _csv_import_ux_context(),
-        "import_columns": _service_import_columns(),
-        "sample_rows": _service_import_example_rows(current_business),
-        "sample_csv_text": _service_import_example_csv_text(current_business),
+        "import_columns": _service_import_columns(currency_context=currency_context),
+        "sample_rows": _service_import_example_rows(
+            current_business, currency_context=currency_context
+        ),
+        "sample_csv_text": _service_import_example_csv_text(
+            current_business, currency_context=currency_context
+        ),
+        "currency_import": currency_context is not None,
         "price_input_example": localized_price_input_example(current_business),
     }
     status = 400 if request.method == "POST" else 200
@@ -2103,7 +2207,7 @@ def business_service_import_preview(request: HttpRequest, job_id) -> HttpRespons
         )
     if (
         job.import_type != ImportJob.ImportType.SERVICES
-        or job.schema_version != SERVICE_IMPORT_SCHEMA.version
+        or job.schema_version not in SERVICE_IMPORT_VERSIONS
     ):
         raise Http404("Service import preview not found.")
     payload = database_preview_store.load(preview_binding_for_job(job))
@@ -2132,11 +2236,16 @@ def business_service_import_preview(request: HttpRequest, job_id) -> HttpRespons
 @business_module_required("services")
 @require_http_methods(["POST"])
 def business_service_import_execute(request: HttpRequest, job_id) -> HttpResponse:
-    execute_service_import(
+    result = execute_service_import(
         job_id=job_id,
         business=request.current_business,
         actor=request.user,
+        currency_confirmed=request.POST.get("confirm_currency_changes") == "on",
+        currency_reason=request.POST.get("currency_reason", ""),
     )
+    if result.code == ServiceImportExecutionCode.CURRENCY_CONFIRMATION_REQUIRED:
+        messages.error(request, result.message)
+        return redirect("business_service_import_preview", job_id=job_id)
     return redirect("business_service_import_result", job_id=job_id)
 
 
@@ -2157,7 +2266,7 @@ def business_service_import_result(request: HttpRequest, job_id) -> HttpResponse
     )
     if (
         job.import_type != ImportJob.ImportType.SERVICES
-        or job.schema_version != SERVICE_IMPORT_SCHEMA.version
+        or job.schema_version not in SERVICE_IMPORT_VERSIONS
     ):
         raise Http404("Service import result not found.")
     result = service_execution_result_from_job(job)
@@ -2595,8 +2704,13 @@ def lead_import_template(request: HttpRequest) -> HttpResponse:
 @require_http_methods(["GET"])
 def business_service_sample_csv(request: HttpRequest) -> HttpResponse:
     current_business = request.current_business
+    version = request.GET.get("version", "1")
+    currency_context = service_import_currency_context(current_business) if version == "2" else None
+    if version not in SERVICE_IMPORT_VERSIONS or (version == "2" and currency_context is None):
+        raise Http404("Service template is unavailable.")
     response = HttpResponse(
-        _service_import_example_csv_text(current_business), content_type="text/csv"
+        _service_import_example_csv_text(current_business, currency_context=currency_context),
+        content_type="text/csv",
     )
-    response["Content-Disposition"] = 'attachment; filename="motionmate_services_v1.csv"'
+    response["Content-Disposition"] = f'attachment; filename="motionmate_services_v{version}.csv"'
     return response

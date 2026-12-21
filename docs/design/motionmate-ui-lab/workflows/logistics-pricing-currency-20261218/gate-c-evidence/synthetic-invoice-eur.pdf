@@ -1,0 +1,131 @@
+%PDF-1.4
+%“Œ‹ž ReportLab Generated PDF document (opensource)
+1 0 obj
+<<
+/F1 2 0 R /F2 3 0 R
+>>
+endobj
+2 0 obj
+<<
+/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
+>>
+endobj
+3 0 obj
+<<
+/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
+>>
+endobj
+4 0 obj
+<<
+/Contents 8 0 R /MediaBox [ 0 0 612 792 ] /Parent 7 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+5 0 obj
+<<
+/PageMode /UseNone /Pages 7 0 R /Type /Catalog
+>>
+endobj
+6 0 obj
+<<
+/Author (anonymous) /CreationDate (D:20000101000000+00'00') /Creator (anonymous) /Keywords () /ModDate (D:20000101000000+00'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+  /Subject (unspecified) /Title (Invoice INV-0001) /Trapped /False
+>>
+endobj
+7 0 obj
+<<
+/Count 1 /Kids [ 4 0 R ] /Type /Pages
+>>
+endobj
+8 0 obj
+<<
+/Length 2243
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+BT /F2 18 Tf 21.6 TL ET
+BT 1 0 0 1 54 738 Tm (Harbour Freight) Tj T* ET
+BT /F2 24 Tf 28.8 TL ET
+BT 1 0 0 1 459.312 738 Tm (INVOICE) Tj T* ET
+BT /F1 9 Tf 10.8 TL ET
+BT 1 0 0 1 478.962 708 Tm (Invoice #: INV-0001) Tj T* ET
+BT 1 0 0 1 480.456 696 Tm (Date: Dec 19, 2026) Tj T* ET
+BT 1 0 0 1 471.456 684 Tm (Invoice status: Issued) Tj T* ET
+.847059 .870588 .913725 RG
+n 54 660 m 558 660 l S
+BT /F2 11 Tf 13.2 TL ET
+BT 1 0 0 1 54 636 Tm (Bill To) Tj T* ET
+BT /F1 9 Tf 10.8 TL ET
+BT 1 0 0 1 54 621 Tm (Parcel Customer) Tj T* ET
+BT 1 0 0 1 54 607 Tm (PRIVATE-ADDRESS) Tj T* ET
+BT 1 0 0 1 54 593 Tm (Sint Maarten) Tj T* ET
+BT 1 0 0 1 54 579 Tm (private@example.com) Tj T* ET
+BT 1 0 0 1 54 565 Tm (PRIVATE-PHONE) Tj T* ET
+.956863 .964706 .972549 rg
+n 54 513 504 22 re f*
+0 0 0 rg
+BT /F2 9 Tf 10.8 TL ET
+BT 1 0 0 1 62 520 Tm (Description) Tj T* ET
+BT 1 0 0 1 381.997 520 Tm (Qty) Tj T* ET
+BT 1 0 0 1 444.988 520 Tm (Unit Price) Tj T* ET
+BT 1 0 0 1 507.493 520 Tm (Line Total) Tj T* ET
+BT /F1 9 Tf 10.8 TL ET
+BT 1 0 0 1 62 501 Tm (Small Box \226 SXM \227 Parcel MM-PCL-) Tj T* ET
+BT 1 0 0 1 62 489 Tm (MTEGEJVCYARJ9AMVT8SJ49HXQN9Q9A3FC9UY8HD) Tj T* ET
+BT 1 0 0 1 391.996 501 Tm (1) Tj T* ET
+BT 1 0 0 1 442.981 501 Tm (EUR 55.45) Tj T* ET
+BT 1 0 0 1 505.981 501 Tm (EUR 55.45) Tj T* ET
+.898039 .905882 .921569 RG
+n 54 483 m 558 483 l S
+BT /F1 10 Tf 12 TL ET
+BT 1 0 0 1 372.53 451 Tm (Subtotal:) Tj T* ET
+BT 1 0 0 1 501.09 451 Tm (EUR 55.45) Tj T* ET
+BT 1 0 0 1 338.08 435 Tm (Tax \(10.0000%\):) Tj T* ET
+BT 1 0 0 1 506.65 435 Tm (EUR 5.55) Tj T* ET
+BT /F1 9 Tf 10.8 TL ET
+BT 1 0 0 1 328.471 401 Tm (Original invoice total:) Tj T* ET
+BT 1 0 0 1 505.981 401 Tm (EUR 61.00) Tj T* ET
+BT /F1 9 Tf 10.8 TL ET
+BT 1 0 0 1 317.464 383 Tm (Net payments received:) Tj T* ET
+BT 1 0 0 1 505.981 383 Tm (EUR 30.00) Tj T* ET
+BT /F1 9 Tf 10.8 TL ET
+BT 1 0 0 1 359.467 365 Tm (Balance due:) Tj T* ET
+BT 1 0 0 1 505.981 365 Tm (EUR 31.00) Tj T* ET
+BT /F1 9 Tf 10.8 TL ET
+BT 1 0 0 1 362.968 347 Tm (Refund due:) Tj T* ET
+BT 1 0 0 1 510.985 347 Tm (EUR 0.00) Tj T* ET
+BT /F2 10 Tf 12 TL ET
+BT 1 0 0 1 54 325 Tm (Payment status: Partially paid) Tj T* ET
+BT /F1 8 Tf 9.6 TL ET
+BT 1 0 0 1 262.872 27 Tm (Powered by Motionmate) Tj T* ET
+ 
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000061 00000 n 
+0000000102 00000 n 
+0000000209 00000 n 
+0000000321 00000 n 
+0000000514 00000 n 
+0000000582 00000 n 
+0000000851 00000 n 
+0000000910 00000 n 
+trailer
+<<
+/ID 
+[<7e7c787327d62cd31c2d8a2d6d4a25a7><7e7c787327d62cd31c2d8a2d6d4a25a7>]
+% ReportLab generated PDF document -- digest (opensource)
+
+/Info 6 0 R
+/Root 5 0 R
+/Size 9
+>>
+startxref
+3204
+%%EOF

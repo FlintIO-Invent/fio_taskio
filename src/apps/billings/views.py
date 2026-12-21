@@ -336,9 +336,11 @@ def _clean_line_rows(
     business: Business,
     line_label: str,
     existing_lines_by_id: dict[str, InvoiceLine] | None = None,
+    invoice_currency: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     cleaned_rows: list[dict[str, Any]] = []
     errors: list[str] = []
+    is_logistics = business.vertical == Business.Vertical.LOGISTICS
 
     for index, row in enumerate(rows, start=1):
         service_id = str(row.get("service_id", "")).strip()
@@ -379,28 +381,46 @@ def _clean_line_rows(
             if existing_lines_by_id is not None and "line_id" in row:
                 existing_line = existing_lines_by_id.get(str(row["line_id"]))
 
-            if existing_line is not None and existing_line.service_id == service.pk:
-                if _should_refresh_existing_service_snapshot(
+            keep_snapshot = (
+                existing_line is not None
+                and existing_line.service_id == service.pk
+                and not _should_refresh_existing_service_snapshot(
                     existing_line=existing_line,
                     service=service,
                     posted_description=description,
                     posted_unit_price=unit_price,
-                ):
-                    description_value = _service_snapshot_description(service)
-                    unit_price_value = _service_snapshot_unit_price(
-                        service,
-                        posted_unit_price=unit_price,
-                    )
-                else:
-                    description_value = existing_line.description
-                    unit_price_value = existing_line.unit_price
+                )
+            )
+            if keep_snapshot:
+                description_value = existing_line.description
+                unit_price_value = existing_line.unit_price
             else:
+                if is_logistics and service.original_currency not in (
+                    None,
+                    invoice_currency or business.currency,
+                ):
+                    errors.append(
+                        f"{line_label} {index}: the saved service currency differs "
+                        "from the invoice currency."
+                    )
+                    continue
                 description_value = _service_snapshot_description(service)
                 unit_price_value = _service_snapshot_unit_price(
                     service,
                     posted_unit_price=unit_price,
                 )
         else:
+            if (
+                save_as_service
+                and is_logistics
+                and invoice_currency
+                and invoice_currency != business.currency
+            ):
+                errors.append(
+                    f"{line_label} {index}: only amounts in the business currency can be "
+                    "saved to the catalogue."
+                )
+                continue
             if save_as_service and not description:
                 errors.append(f"{line_label} {index}: enter a description to save as a service.")
                 continue
@@ -536,6 +556,9 @@ def _invoice_create_response(
     source_appointment: Appointment | None = None,
 ) -> HttpResponse:
     current_business = request.current_business
+    if request.method == "POST" and current_business.vertical == Business.Vertical.LOGISTICS:
+        # The financial write decorator already holds this row lock.
+        current_business = Business.objects.get(pk=current_business.pk)
     if business_limit_reached(current_business, "invoices_per_month"):
         messages.error(
             request,
@@ -1038,18 +1061,23 @@ def invoice_edit(request: HttpRequest, invoice_id: int) -> HttpResponse:
         existing_line_rows = _build_line_rows_from_post(request, include_line_ids=True)
         new_line_rows = _build_line_rows_from_post(request, field_prefix="new_")
         draft_notes = request.POST.get("notes", "").strip()
+        invoice_currency = (
+            invoice.currency_code if current_business.vertical == Business.Vertical.LOGISTICS else None
+        )
         cleaned_existing_rows, existing_errors = _clean_line_rows(
             rows=existing_line_rows,
             active_services_by_id=active_services_by_id,
             business=current_business,
             line_label="Saved line",
             existing_lines_by_id=existing_lines,
+            invoice_currency=invoice_currency,
         )
         cleaned_new_rows, new_errors = _clean_line_rows(
             rows=new_line_rows,
             active_services_by_id=active_services_by_id,
             business=current_business,
             line_label="New line",
+            invoice_currency=invoice_currency,
         )
 
         errors = [*existing_errors, *new_errors]
