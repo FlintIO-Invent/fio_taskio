@@ -1,0 +1,84 @@
+{% load tz %}
+<section class="card mb-4" id="pricing-currencies" aria-labelledby="pricing-currencies-title">
+  <div class="card-header border-bottom border-dashed p-3 p-sm-4">
+    <h3 class="fs-7 mb-1" id="pricing-currencies-title">Pricing &amp; Currencies</h3>
+    <p class="text-body-secondary mb-0">Business default <strong>{{ business.currency }}</strong> · {% if pricing.config.is_enabled %}Multi-currency enabled{% else %}Single-currency charge entry{% endif %}</p>
+  </div>
+  <div class="card-body p-3 p-sm-4">
+    <details{% if pricing.keep_open %} open{% endif %}>
+      <summary class="fw-semibold py-2">Manage supported currencies and exchange rates</summary>
+      <p class="mt-3">Published rates apply to future price reviews. Confirmed charges, invoices, and customer payments retain their saved currency and amounts.</p>
+      {% if pricing.configuration_issue %}<p class="alert alert-warning" role="status">The business default and published reference must both be active. Review supported currencies before requesting a conversion.</p>{% endif %}
+      <div class="row g-4">
+        <form method="post" action="{% url 'business_settings' %}#pricing-currencies" class="col-12 col-lg-5" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="section" value="logistics_currency">
+          <input type="hidden" name="currency_action" value="supported">
+          <fieldset>
+            <legend class="fs-8">Supported currencies</legend>
+            {{ pricing.supported.non_field_errors }}
+            {{ pricing.supported.currencies.errors }}
+            <div class="d-grid gap-2 mb-2">
+              {% for choice in pricing.supported.currencies %}
+                <label class="d-flex align-items-center gap-2 py-1" for="{{ choice.id_for_label }}">{{ choice.tag }} <span>{{ choice.choice_label }}</span></label>
+              {% endfor %}
+            </div>
+            <p class="form-text">The business default, published reference and codes used by active facilities or tariffs must stay supported.</p>
+            <button type="submit" class="btn btn-phoenix-secondary text-body-emphasis">Save supported currencies</button>
+          </fieldset>
+        </form>
+        {% if pricing.rates %}
+          <form method="post" action="{% url 'business_settings' %}#pricing-currencies" class="col-12 col-lg-7" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="section" value="logistics_currency">
+            <input type="hidden" name="currency_action" value="publish">
+            <fieldset>
+              <legend class="fs-8">Prepare rates for publication</legend>
+              {% if pricing.version %}<p class="form-text">Published version {{ pricing.version.number }} · Reference {{ pricing.version.reference_currency }}</p>{% endif %}
+              <p class="form-text">Enter units of the reference currency per one unit of each other currency. The reference itself is always 1. A blank rate leaves that conversion unavailable.</p>
+              {{ pricing.rates.non_field_errors }}
+              <div class="row g-2 mb-3">
+                {% for field in pricing.rates %}
+                  {% if field.name != 'publish' %}<div class="col-12 col-sm-6">{% include 'businesses/includes/settings_field.html' with field=field only %}</div>{% endif %}
+                {% endfor %}
+              </div>
+              <div class="form-check mb-3">{{ pricing.rates.publish }} <label for="{{ pricing.rates.publish.id_for_label }}" class="form-check-label">{{ pricing.rates.publish.label }}</label>{{ pricing.rates.publish.errors }}</div>
+              <button type="submit" class="btn btn-dark">Publish exchange rates</button>
+            </fieldset>
+          </form>
+        {% endif %}
+      </div>
+      {% if pricing.show_activation %}
+        <form method="post" action="{% url 'business_settings' %}#pricing-currencies" class="border-top border-translucent mt-4 pt-3" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="section" value="logistics_currency">
+          <input type="hidden" name="currency_action" value="activate">
+          {{ pricing.activation.non_field_errors }}
+          <div class="form-check mb-2">{{ pricing.activation.activate }} <label for="{{ pricing.activation.activate.id_for_label }}" class="form-check-label">{{ pricing.activation.activate.label }}</label>{{ pricing.activation.activate.errors }}</div>
+          <button type="submit" class="btn btn-dark">Enable multi-currency</button>
+        </form>
+      {% elif not pricing.config.is_enabled %}<p class="text-body-secondary mt-3 mb-0">An owner can enable multi-currency after rates are published.</p>{% endif %}
+      {% if pricing.history %}
+        <h4 class="fs-8 mt-4">Published rate history</h4>
+        {% timezone business.timezone %}
+        <div class="table-responsive" role="region" aria-label="Published rate history table" tabindex="0">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th scope="col">Version</th><th scope="col">Rates in reference currency</th><th scope="col">Published</th><th scope="col">Publisher</th></tr></thead>
+            <tbody>
+              {% for row in pricing.history %}
+              <tr><td>{{ row.number }}{% if row.number == pricing.version.number %} · Current{% endif %}</td><td><span class="fw-semibold">{{ row.reference_currency }}</span>{% for code, rate in row.rates.items %}<br>{{ code }} {{ rate }}{% endfor %}</td><td>{{ row.published_at|date:"j M Y, H:i T" }}<br><span class="text-body-secondary">{{ row.reason }}</span></td><td>{{ row.publisher_label }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if pricing.history.has_other_pages %}
+        <nav aria-label="Published rate history pages" class="d-flex flex-wrap gap-2 mt-3">
+          {% if pricing.history.has_previous %}<a class="btn btn-phoenix-secondary" href="?rate_page={{ pricing.history.previous_page_number }}#pricing-currencies">Newer rates</a>{% endif %}
+          {% if pricing.history.has_next %}<a class="btn btn-phoenix-secondary" href="?rate_page={{ pricing.history.next_page_number }}#pricing-currencies">Older rates</a>{% endif %}
+        </nav>
+        {% endif %}
+        {% endtimezone %}
+      {% endif %}
+    </details>
+  </div>
+</section>

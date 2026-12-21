@@ -15,8 +15,8 @@
   </div></div>
   <div class="card"><div class="card-body">
     <h4 class="mb-3">Registered facilities</h4>
-    <div class="table-responsive"><table class="table"><thead><tr><th>Facility</th><th>Type</th><th>Country / territory</th><th>Status</th><th></th></tr></thead>
-      <tbody>{% for item in locations %}<tr><td>{{ item.code }} · {{ item.name }}</td><td>{{ item.get_location_type_display }}</td><td>{{ item.get_country_code_display }}</td><td>{{ item.is_active|yesno:'Active,Inactive' }}</td><td><a href="{% url 'logistics_location_edit' item.pk %}">Edit</a></td></tr>{% empty %}<tr><td colspan="5">No company facilities registered.</td></tr>{% endfor %}</tbody>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Facility</th><th>Type</th><th>Country / territory</th>{% if form.default_currency %}<th>Charge currency</th>{% endif %}<th>Status</th><th></th></tr></thead>
+      <tbody>{% for item in locations %}<tr><td>{{ item.code }} · {{ item.name }}</td><td>{{ item.get_location_type_display }}</td><td>{{ item.get_country_code_display }}</td>{% if form.default_currency %}<td>{% if item.default_currency %}{{ item.default_currency }}{% else %}Inherit {{ current_business.currency }}{% endif %}</td>{% endif %}<td>{{ item.is_active|yesno:'Active,Inactive' }}</td><td><a href="{% url 'logistics_location_edit' item.pk %}">Edit</a></td></tr>{% empty %}<tr><td colspan="{% if form.default_currency %}6{% else %}5{% endif %}">No company facilities registered.</td></tr>{% endfor %}</tbody>
     </table></div>
   </div></div>
 </div>

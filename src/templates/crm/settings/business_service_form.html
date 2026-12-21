@@ -66,15 +66,28 @@
                 {% if form.external_code.errors %}<div class="invalid-feedback d-block">{{ form.external_code.errors|striptags }}</div>{% endif %}
               </div>
               <div class="col-md-3">
-                <label class="form-label" for="{{ form.unit_price.id_for_label }}">Unit price{% include "includes/help_icon.html" with text=form.unit_price.help_text %}</label>
+                <label class="form-label" for="{{ form.unit_price.id_for_label }}">{{ form.unit_price.label }}{% include "includes/help_icon.html" with text=form.unit_price.help_text %}</label>
                 {{ form.unit_price }}
                 {% if form.unit_price.errors %}<div class="invalid-feedback d-block">{{ form.unit_price.errors|striptags }}</div>{% endif %}
               </div>
+              {% if form.original_currency %}
+              <div class="col-md-3">
+                {% include 'businesses/includes/settings_field.html' with field=form.original_currency only %}
+              </div>
+              {% endif %}
               <div class="col-md-3">
                 <label class="form-label" for="{{ form.tax_rate.id_for_label }}">Tax rate{% include "includes/help_icon.html" with text=form.tax_rate.help_text %}</label>
                 {{ form.tax_rate }}
                 {% if form.tax_rate.errors %}<div class="invalid-feedback d-block">{{ form.tax_rate.errors|striptags }}</div>{% endif %}
               </div>
+              {% if form.original_currency and service %}
+              <div class="col-12">
+                {{ form.price_revision }}
+                <p class="text-body-secondary mb-2">{% if form.saved_currency %}Saved tariff <strong>{{ form.saved_currency }} {{ form.saved_amount|floatformat:2 }}</strong>.{% else %}Saved amount <strong>{{ form.saved_amount|floatformat:2 }}</strong>. Verify its denomination before using it for a charge.{% endif %}</p>
+                <div class="form-check mb-2">{{ form.confirm_currency_change }} <label class="form-check-label" for="{{ form.confirm_currency_change.id_for_label }}">{{ form.confirm_currency_change.label }}</label>{{ form.confirm_currency_change.errors }}</div>
+                {% include 'businesses/includes/settings_field.html' with field=form.currency_reason only %}
+              </div>
+              {% endif %}
               <div class="col-12">
                 <label class="form-label" for="{{ form.description.id_for_label }}">Description</label>
                 {{ form.description }}

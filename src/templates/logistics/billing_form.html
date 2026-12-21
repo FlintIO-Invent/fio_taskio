@@ -2,20 +2,114 @@
 {% block content %}
 <div class="content">
   <h2 class="mb-3">{{ title }}</h2>
-  {% if registration %}<p><a href="{{ back_url }}">Continue Registration</a> · Client {{ target.client }} · {{ target.tracking_code }}</p>{% endif %}
-  <p class="text-body-secondary">{{ kind|title }} {{ target.internal_reference|default:target }}{% if charge_currency %} · {{ charge_currency }}{% endif %}</p>
+  {% if registration and not enhanced_charge and not enhanced_invoice %}<p><a href="{{ back_url }}">Continue Registration</a> · Client {{ target.client }} · {{ target.tracking_code }}</p>{% endif %}
+  <p class="text-body-secondary text-break mb-2">{{ kind|title }} {{ target.internal_reference|default:target }}{% if charge_currency and not enhanced_charge %} · {{ charge_currency }}{% endif %}</p>
+  {% if registration and enhanced_charge or registration and enhanced_invoice %}
+    <p class="mb-3">{{ target.client }} · <a class="link-body-emphasis text-decoration-underline" href="{{ back_url }}">Continue registration</a></p>
+  {% endif %}
+  {% if enhanced_charge %}
+  <form method="post" id="logistics-reviewed-charge" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="review_ui" value="1">
+    {{ form.idempotency_key }}{{ form.idempotency_key.errors }}
+    {% if review %}<input type="hidden" name="review_token" value="{{ review.token }}">{% endif %}
+    {% if stale_review %}
+      <div class="alert alert-subtle-warning text-body-emphasis" id="charge-review-status" tabindex="-1" role="status">
+        <h3 class="fs-8">Review the updated price</h3>
+        <p class="mb-1">Pricing inputs changed or the review expired. Confirm the refreshed total before saving.</p>
+        {% if previous_review %}<p class="mb-1">Previously reviewed <strong>{{ previous_review.currency }} {{ previous_review.total }}</strong></p>{% endif %}
+        {% if review %}<p class="mb-0">Refreshed total <strong>{{ review.resolution.code }} {{ review.total|floatformat:2 }}</strong></p>{% endif %}
+      </div>
+    {% endif %}
+    {% if form.non_field_errors and not stale_review %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% if configuration_error %}<div class="alert alert-warning" role="status">{{ configuration_error }}</div>{% endif %}
+    <div class="row g-3 align-items-start">
+      <section class="col-12 col-xl-7" aria-labelledby="charge-inputs-title">
+        <div class="card"><div class="card-body">
+          <h3 id="charge-inputs-title" class="fs-7">Charge details</h3>
+          {% if currency_resolution %}
+            <div class="border border-translucent text-body-emphasis rounded p-3 mb-3">
+              {% if work_location %}<div class="fw-semibold">{{ work_location.name }}</div>{% endif %}
+              <div>Transaction currency <strong>{{ currency_resolution.code }}</strong>
+                {% if currency_resolution.source == 'location' %} · Location default{% elif currency_resolution.source == 'explicit' %} · Authorized override{% else %} · Business default{% endif %}
+              </div>
+            </div>
+          {% endif %}
+          <div class="row g-3">
+            <fieldset class="col-12"><legend class="form-label fs-9">{{ form.charge_type.label }}</legend>{{ form.charge_type }}{{ form.charge_type.errors }}</fieldset>
+            {% include 'logistics/includes/form_field.html' with field=form.service column_class='col-12 col-md-7' %}
+            {% include 'logistics/includes/form_field.html' with field=form.quantity column_class='col-12 col-md-5' %}
+            {% if form.transaction_currency %}{% include 'logistics/includes/form_field.html' with field=form.transaction_currency column_class='col-12' %}{% endif %}
+          </div>
+          <details class="mt-3"{% if form.unit_price.value or form.unit_price.errors or form.manual_reason.errors %} open{% endif %}>
+            <summary class="fw-semibold py-2">Agreed manual price</summary>
+            <div class="row g-3 mt-0">
+              {% include 'logistics/includes/form_field.html' with field=form.unit_price column_class='col-12 col-md-6' %}
+              {% include 'logistics/includes/form_field.html' with field=form.manual_reason column_class='col-12 col-md-6' %}
+            </div>
+          </details>
+          <details class="mt-2"{% if form.charge_type.value == 'custom' or form.description.errors or form.occurrence_reference.errors %} open{% endif %}>
+            <summary class="fw-semibold py-2">Description and occurrence reference</summary>
+            <div class="row g-3 mt-0">
+              {% include 'logistics/includes/form_field.html' with field=form.description column_class='col-12' %}
+              {% include 'logistics/includes/form_field.html' with field=form.occurrence_reference column_class='col-12' %}
+            </div>
+          </details>
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button type="submit" class="btn {% if review %}btn-phoenix-secondary text-body-emphasis{% else %}btn-dark{% endif %}" name="pricing_action" value="review">Review amount</button>
+            <a class="btn btn-phoenix-secondary" href="{{ back_url }}">Cancel</a>
+          </div>
+        </div></div>
+      </section>
+      {% include 'logistics/includes/charge_price_review.html' %}
+    </div>
+    <p class="text-body-secondary mt-3" data-charge-progress role="status" hidden>Saving the reviewed charge…</p>
+  </form>
+  <script>
+    (() => {
+      const form = document.getElementById('logistics-reviewed-charge');
+      const progress = form.querySelector('[data-charge-progress]');
+      const status = document.getElementById('charge-review-status') || document.getElementById('reviewed-charge-total');
+      status?.focus();
+      form.addEventListener('submit', event => {
+        if (form.dataset.confirming) {
+          event.preventDefault();
+        } else if (event.submitter?.value === 'confirm') {
+          form.dataset.confirming = 'true';
+          event.submitter.setAttribute('aria-disabled', 'true');
+          progress.hidden = false;
+        }
+      });
+      window.addEventListener('pageshow', () => {
+        delete form.dataset.confirming;
+        progress.hidden = true;
+        form.querySelector('[value=confirm]')?.removeAttribute('aria-disabled');
+      });
+    })();
+  </script>
+  {% else %}
+  {% if enhanced_invoice %}<div class="alert alert-subtle-info text-body-emphasis">
+    Select charges in the same saved currency for this draft. Use separate invoices when the currency or confirmed tax is incompatible. Each submission creates or updates one draft.
+  </div>{% endif %}
   <div class="card"><div class="card-body">
     <form method="post" novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-      {% for field in form %}{% if field.is_hidden %}{{ field }}{{ field.errors }}{% else %}
+      {% for field in form %}{% if field.is_hidden %}{{ field }}{{ field.errors }}{% elif enhanced_invoice and field.name == 'charges' %}
+      <fieldset class="mb-3"><legend class="form-label fs-8">{{ field.label }}</legend>
+        {% for choice in field %}<div class="form-check mb-2 text-break">{{ choice }}</div>{% empty %}<p class="text-body-secondary">There are no eligible charges to select.</p>{% endfor %}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {{ field.errors }}
+      </fieldset>
+      {% else %}
       <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
         {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
         {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors }}</div>{% endif %}
       </div>{% endif %}{% endfor %}
-      <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" type="submit">{{ title }}</button><a class="btn btn-phoenix-secondary" href="{{ back_url }}">Cancel</a></div>
+      <div class="d-flex flex-wrap gap-2"><button class="btn {% if enhanced_invoice %}btn-dark{% else %}btn-primary{% endif %}" type="submit">{% if enhanced_invoice %}Confirm one draft{% else %}{{ title }}{% endif %}</button><a class="btn btn-phoenix-secondary" href="{{ back_url }}">Cancel</a></div>
     </form>
   </div></div>
+  {% endif %}
 </div>
 {% if prices %}
 {{ prices|json_script:"logistics-service-prices" }}

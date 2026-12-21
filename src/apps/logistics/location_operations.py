@@ -16,7 +16,7 @@ def operations_enabled(business):
     ).exists()
 
 
-def operation_location(business, actor):
+def operation_location(business, actor, *, required_for_wide_role=True):
     if not has_wide_access(business, actor):
         return require_work_location(business, actor)
     member = membership_for(business, actor)
@@ -33,7 +33,7 @@ def operation_location(business, actor):
     )
     if context:
         return context.location
-    if operations_enabled(business):
+    if required_for_wide_role and operations_enabled(business):
         raise PermissionDenied("Select an active workspace work location before operating.")
     return None
 

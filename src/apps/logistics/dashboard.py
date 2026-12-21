@@ -10,6 +10,7 @@ from django.db.models import Count, Exists, OuterRef, Q
 from apps.billings.models import Invoice, InvoiceCancellationCredit, InvoicePayment
 from apps.billings.payment_services import _invoice_settlement
 from apps.billings.presentation import invoice_finance_totals, present_invoice
+from apps.businesses.models import CurrencyConfiguration
 from apps.businesses.utils import can_view_module, membership_has_any_role
 
 from .financial_access import ACCOUNTING_ROLES, scope_invoices
@@ -53,6 +54,9 @@ def get_logistics_dashboard_context(*, business, actor, membership, now):
             tzinfo=local_now.tzinfo,
         )
     if invoices_enabled:
+        context["logistics_multi_currency_finance"] = CurrencyConfiguration.objects.filter(
+            business=business, is_enabled=True
+        ).exists()
         # Status totals describe invoice value, not payment receipts: invoices have no paid_at.
         invoices = scope_invoices(
             Invoice.objects.filter(business=business, client__business=business),

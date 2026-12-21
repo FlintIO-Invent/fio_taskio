@@ -34,7 +34,7 @@
   </section>
   <section id="registration-billing" data-parcel-wizard-panel aria-labelledby="registration-billing-title">
     <h3 class="fs-7" id="registration-billing-title" tabindex="-1">Charges &amp; Invoice</h3>
-    <p class="text-body-secondary mb-4">Add the agreed charges, then select charges to create an Invoice or append to an authorized same-Client draft. You can combine several Parcels belonging to this Client.</p>
+    <p class="text-body-secondary mb-4">{% if financial_actions and current_business.currency_configuration.is_enabled %}Review and confirm each charge. Choose compatible charges for one draft at a time. Confirmed amounts and tax stay in their saved currency.{% else %}Add the agreed charges, then select charges to create an Invoice or append to an authorized same-Client draft. You can combine several Parcels belonging to this Client.{% endif %}</p>
     {% if not financial_actions %}
       <p class="text-body-secondary mb-3">Billing is saved or requires an authorized accounting colleague.</p>
     {% endif %}

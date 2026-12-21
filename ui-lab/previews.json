@@ -33,5 +33,14 @@
       "error"
     ],
     "gallery": "services-clients/evidence/v1/gallery.html"
+  },
+  {
+    "id": "logistics-pricing-currency",
+    "title": "Logistics Pricing & Currencies · Phase 1D design",
+    "vertical": "LOGISTICS",
+    "path": "logistics-pricing-currency/",
+    "scenarioParam": "scenario",
+    "states": ["on", "single", "off", "config-error", "read-only"],
+    "gallery": "logistics-pricing-currency/evidence/index.html"
   }
 ]

@@ -10,6 +10,12 @@ from .models import LogisticsCharge
 
 class ChargeServiceChoice(forms.ModelChoiceField):
     def label_from_instance(self, obj):
+        if getattr(self, "reviewed_pricing", False):
+            return (
+                f"{obj.name} — {obj.original_currency} {obj.unit_price:.2f}"
+                if obj.original_currency
+                else f"{obj.name} — currency unverified"
+            )
         return f"{obj.name} — {format_money_for_business(obj.unit_price, obj.business)}"
 
 
@@ -42,16 +48,48 @@ class LogisticsChargeForm(forms.Form):
     )
     idempotency_key = forms.UUIDField(widget=forms.HiddenInput)
 
-    def __init__(self, *args, business, **kwargs):
+    def __init__(
+        self,
+        *args,
+        business,
+        allow_archived_service=False,
+        reviewed_pricing=False,
+        override_codes=None,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         self.business = business
-        self.fields["service"].queryset = BusinessService.for_business(business)
+        self.fields["service"].reviewed_pricing = reviewed_pricing
+        self.fields["service"].queryset = BusinessService.for_business(
+            business, include_inactive=allow_archived_service
+        )
         for field in self.fields.values():
             if not isinstance(field.widget, (forms.RadioSelect, forms.HiddenInput)):
                 field.widget.attrs["class"] = (
                     "form-select" if isinstance(field.widget, forms.Select) else "form-control"
                 )
         self.fields["unit_price"].widget.attrs["inputmode"] = "decimal"
+        if reviewed_pricing:
+            self.fields["unit_price"].label = "Agreed unit amount"
+            self.fields[
+                "unit_price"
+            ].help_text = "Enter the amount directly in the transaction currency. Leave blank for a saved tariff."
+            self.fields["manual_reason"] = forms.CharField(
+                required=False,
+                max_length=160,
+                label="Manual pricing reason",
+                widget=forms.TextInput(attrs={"class": "form-control"}),
+            )
+            if override_codes is not None:
+                self.fields["transaction_currency"] = forms.ChoiceField(
+                    label="Transaction currency override",
+                    required=False,
+                    choices=[
+                        ("", "Use resolved currency"),
+                        *((code, code) for code in sorted(override_codes)),
+                    ],
+                    widget=forms.Select(attrs={"class": "form-select"}),
+                )
 
     def clean(self):
         cleaned = super().clean()
@@ -90,7 +128,7 @@ class ChargeInvoiceForm(forms.Form):
         widget=forms.Select(attrs={"class": "form-select"}),
     )
 
-    def __init__(self, *args, business, target, client, actor, registration=False, **kwargs):
+    def __init__(self, *args, business, target, client, actor, registration=False, reviewed_pricing=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.registration_target = target if registration else None
         charges = target.charges
@@ -158,6 +196,25 @@ class ChargeInvoiceForm(forms.Form):
             self.fields["charges"].help_text = (
                 "Select this Parcel's charges and any other same-Client Parcels to combine. Previously billed charges are not offered."
             )
+        if reviewed_pricing:
+            self.fields["charges"].queryset = self.fields["charges"].queryset.select_related(
+                "parcel", "business", "pricing_evidence"
+            )
+            self.fields["charges"].label_from_instance = self._confirmed_charge_label
+            self.fields["invoice"].label_from_instance = lambda invoice: (
+                f"{invoice.invoice_number} · {invoice.currency_code}"
+            )
+
+    def _confirmed_charge_label(self, charge):
+        code = charge.currency_snapshot or charge.billing_business.currency
+        destination = f"{charge.parcel.tracking_code} · " if self.registration_target else ""
+        evidence = getattr(charge, "pricing_evidence", None)
+        tax = (
+            f" · Confirmed tax {code} {evidence.tax_amount:.2f}"
+            if evidence is not None and evidence.tax_amount is not None
+            else ""
+        )
+        return f"{destination}{charge.description} · Subtotal {code} {charge.total:.2f}{tax}"
 
     def clean(self):
         cleaned = super().clean()

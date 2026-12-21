@@ -5,7 +5,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxLengthValidator, MinValueValidator, RegexValidator
+from django.core.validators import (
+    MaxLengthValidator,
+    MaxValueValidator,
+    MinValueValidator,
+    RegexValidator,
+)
 from django.db import models, transaction
 from django.utils import timezone
 
@@ -598,6 +603,7 @@ class LogisticsLocation(models.Model):
     region = models.CharField(max_length=120, blank=True)
     postal_code = models.CharField(max_length=40, blank=True)
     is_active = models.BooleanField(default=True)
+    default_currency = models.CharField(max_length=3, null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -632,7 +638,7 @@ class LogisticsLocation(models.Model):
         )
 
     def clean(self):
-        from apps.businesses.models import Business
+        from apps.businesses.models import Business, SupportedCurrency
 
         super().clean()
         self.name = self.name.strip()
@@ -651,6 +657,24 @@ class LogisticsLocation(models.Model):
                 previous.country_code,
             ):
                 raise ValidationError("Location ownership, short code and country are immutable.")
+        else:
+            previous = None
+        if (
+            self.default_currency
+            and (
+                self.is_active
+                or previous is None
+                or previous.default_currency != self.default_currency
+            )
+            and not SupportedCurrency.objects.filter(
+                configuration__business_id=self.business_id,
+                code=self.default_currency,
+                is_active=True,
+            ).exists()
+        ):
+            raise ValidationError(
+                {"default_currency": "Choose an active supported workspace currency."}
+            )
         reference = location_references().get(self.reference_code)
         if reference and (
             reference["country_code"] != self.country_code
@@ -1392,6 +1416,147 @@ class LogisticsCharge(ParcelDomainModel):
                 previous.invoice_line_id and previous.invoice_line_id != self.invoice_line_id
             ):
                 raise ValidationError("Saved charge snapshots and invoice links are immutable.")
+
+
+class ChargePricingEvidence(ParcelDomainModel):
+    """Immutable provenance for a confirmed charge."""
+
+    class Source(models.TextChoices):
+        CATALOGUE = "catalogue", "Catalogue"
+        MANUAL = "manual", "Manual"
+
+    class CurrencySource(models.TextChoices):
+        CONFIRMED = "confirmed", "Confirmed charge"
+        EXPLICIT = "explicit", "Explicit selection"
+        LOCATION = "location", "Work location"
+        BUSINESS = "business", "Business default"
+
+    charge = models.OneToOneField(
+        LogisticsCharge, on_delete=models.CASCADE, related_name="pricing_evidence"
+    )
+    pricing_source = models.CharField(max_length=12, choices=Source.choices)
+    original_unit_price = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
+    original_currency = models.CharField(max_length=3, null=True, blank=True)
+    catalogue_revision = models.DateTimeField(null=True, blank=True)
+    rate_version = models.ForeignKey(
+        "businesses.CurrencyRateVersion", on_delete=models.RESTRICT, null=True, blank=True
+    )
+    rounding_policy = models.CharField(max_length=24, default="unit-half-up-v1")
+    manual_reason = models.CharField(max_length=160, blank=True)
+    tax_rate = models.DecimalField(
+        max_digits=9, decimal_places=4, validators=[MinValueValidator(0), MaxValueValidator(100)]
+    )
+    tax_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
+    transaction_currency_source = models.CharField(
+        max_length=12, choices=CurrencySource.choices, null=True, blank=True
+    )
+    operating_location_id_snapshot = models.PositiveBigIntegerField(null=True, blank=True)
+    review_fingerprint = models.CharField(max_length=64, null=True, blank=True)
+    discount_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(original_currency__isnull=True, original_unit_price__isnull=True)
+                    | models.Q(original_currency__isnull=False, original_unit_price__isnull=False)
+                ),
+                name="logistics_pricing_original_amount_pair",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (
+                        models.Q(pricing_source="manual", rate_version__isnull=True)
+                        & ~models.Q(manual_reason="")
+                    )
+                    | models.Q(
+                        pricing_source="catalogue",
+                        original_currency__isnull=False,
+                        catalogue_revision__isnull=False,
+                        manual_reason="",
+                    )
+                ),
+                name="logistics_pricing_evidence_source_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(tax_rate__gte=0, tax_rate__lte=100),
+                name="logistics_pricing_evidence_tax_valid",
+            ),
+        ]
+
+    @property
+    def confirmed_at(self):
+        return self.charge.created_at
+
+    def clean(self):
+        from apps.billings.services import calculate_tax_amount
+        from apps.businesses.currency import (
+            UNIT_ROUNDING_POLICY,
+            convert_unit_price_at_version,
+            currency_code,
+            unit_amount,
+        )
+
+        super().clean()
+        if not self.charge_id:
+            return
+        charge = self.charge
+        if charge.currency_is_legacy:
+            raise ValidationError("Pricing evidence requires a confirmed, nonlegacy charge.")
+        transaction_currency = currency_code(charge.currency_snapshot)
+        if self.review_fingerprint and (
+            self.tax_amount is None or not self.transaction_currency_source
+        ):
+            raise ValidationError("Reviewed pricing evidence requires confirmed tax and currency source.")
+        if self.tax_amount is not None and (
+            self.tax_rate is None
+            or self.tax_amount
+            != calculate_tax_amount(subtotal=charge.total, tax_rate=self.tax_rate)
+        ):
+            raise ValidationError("Saved tax must reconcile to the confirmed charge.")
+        if self.rounding_policy != UNIT_ROUNDING_POLICY:
+            raise ValidationError("Unsupported unit price rounding policy.")
+        if self.original_currency is not None and self.original_unit_price is not None:
+            code = currency_code(self.original_currency)
+            if code != self.original_currency:
+                raise ValidationError("Store the original currency as a normalized code.")
+            unit_amount(self.original_unit_price, code)
+        if self.pricing_source == self.Source.MANUAL:
+            if self.rate_version_id or not self.manual_reason.strip():
+                raise ValidationError(
+                    "Direct manual prices require a reason and bypass exchange rates."
+                )
+            return
+        if not charge.service_id or self.catalogue_revision is None:
+            raise ValidationError("Catalogue evidence requires a source service and revision.")
+        if (
+            self.rate_version_id
+            and self.rate_version.configuration.business_id != charge.business_id
+        ):
+            raise ValidationError("The applied rate version must belong to the charge workspace.")
+        if self.rate_version_id and self.original_currency == transaction_currency:
+            raise ValidationError("Same-currency pricing does not apply an exchange rate.")
+        conversion = convert_unit_price_at_version(
+            self.original_unit_price,
+            self.original_currency,
+            transaction_currency,
+            version=self.rate_version,
+        )
+        if conversion.unit_price != charge.unit_price:
+            raise ValidationError(
+                "Pricing evidence does not reconcile to the confirmed unit price."
+            )
+
+    def _domain_save(self, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Confirmed pricing evidence is immutable.")
+        return super()._domain_save(force_insert=True)
 
 
 class LogisticsChargeParcel(ParcelDomainModel):

@@ -107,7 +107,7 @@ class SettingsPresentationTests(ServicesFixture, TestCase):
         self.assertContains(response, "My account")
         self.assertNotContains(response, "services-settings.css")
 
-    def test_logistics_settings_render_matches_frozen_before(self):
+    def test_logistics_settings_match_frozen_before_outside_pricing_section(self):
         plan = ClarivoPlan.objects.get(slug="logistics")
         plan.is_active = True
         plan.save(update_fields=["is_active"])
@@ -130,5 +130,20 @@ class SettingsPresentationTests(ServicesFixture, TestCase):
                 rb">\s+<", b"><", re.sub(rb'name="csrfmiddlewaretoken" value="[^"]+"', b"csrf", raw)
             ).strip()
 
-        self.assertEqual(clean(current.content), clean(original.content))
+        self.assertContains(current, 'id="pricing-currencies"')
+        self.assertContains(current, "Single-currency charge entry")
+        self.assertNotContains(original, 'id="pricing-currencies"')
+        current_core = re.sub(
+            rb'<section\b[^>]*\bid="pricing-currencies"[^>]*>.*?</section>',
+            b"",
+            current.content,
+            flags=re.DOTALL,
+        )
+        current_core = re.sub(
+            rb'<a\b[^>]*\bhref="#pricing-currencies"[^>]*>.*?</a>',
+            b"",
+            current_core,
+            flags=re.DOTALL,
+        )
+        self.assertEqual(clean(current_core), clean(original.content))
         self.assertNotContains(current, "services-settings.css")

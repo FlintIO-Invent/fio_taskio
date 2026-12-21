@@ -438,7 +438,15 @@ def record_legacy_charge_coverage(*, business, actor, charge, parcel_ids, reason
 
 def validate_invoice_charge_bindings(invoice):
     """Validate every existing line before append, recalculation or issuance."""
-    for line in invoice.lines.select_related("charge_source", "parcel", "shipment"):
+    from apps.billings.services import calculate_tax_amount
+
+    subtotal = previous_tax = Decimal("0.00")
+    lines = invoice.lines.select_related("charge_source__pricing_evidence", "parcel", "shipment")
+    for line in lines.order_by("pk"):
+        subtotal += line.line_total
+        cumulative_tax = calculate_tax_amount(
+            subtotal=subtotal, tax_rate=invoice.tax_rate_percentage
+        )
         for target in (line.parcel, line.shipment):
             if target is not None:
                 if target.business_id != invoice.business_id:
@@ -451,8 +459,17 @@ def validate_invoice_charge_bindings(invoice):
             raise ValidationError("Original charge source links require integrity review.")
         if line.charge_source_id:
             charge = line.charge_source
+            evidence = getattr(charge, "pricing_evidence", None)
+            if evidence and evidence.tax_amount is not None:
+                if evidence.tax_rate != invoice.tax_rate_percentage:
+                    raise ValidationError("Invoice tax must match the confirmed charge tax rate.")
+                if evidence.tax_amount != cumulative_tax - previous_tax:
+                    raise ValidationError(
+                        "These lines would change a confirmed charge's rounded tax. Use a separate Invoice."
+                    )
             if charge.voided_at:
                 raise ValidationError("An active Invoice cannot contain a voided charge.")
             validate_charge_coverage(charge)
             if charge.invoice_lines.exclude(invoice__status=Invoice.Status.CANCELLED).count() != 1:
                 raise ValidationError("A charge must have exactly one active Invoice binding.")
+        previous_tax = cumulative_tax

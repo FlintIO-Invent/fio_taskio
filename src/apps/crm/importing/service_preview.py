@@ -13,7 +13,6 @@ from .permissions import user_can_import
 from .preview import PreviewPayloadStore, database_preview_store, preview_binding_for_job
 from .services import (
     SERVICE_BOOKING_FIELDS,
-    SERVICE_IMPORT_SCHEMA,
     ServiceImportValidationResult,
     ValidatedServiceRow,
 )
@@ -40,6 +39,10 @@ class ServicePreviewRow:
     changes: tuple[dict[str, str], ...] = ()
     notes: tuple[str, ...] = ()
     issues: tuple[ImportIssue, ...] = ()
+    existing_revision: str | None = None
+    existing_state: str | None = None
+    original_currency: str | None = None
+    currency_change: bool = False
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,8 @@ class ServicePreviewResult:
     file_issues: tuple[ImportIssue, ...]
     summary: ServicePreviewSummary
     ready: bool
+    schema_version: str
+    currency_context: dict | None
 
 
 SERVICE_FIELD_LABELS = {
@@ -121,6 +126,20 @@ def _changes_for_update(
 
     for field_name, imported_value in row.as_service_fields().items():
         current_value = getattr(existing, field_name)
+        if field_name == "unit_price" and row.original_currency:
+            if (existing.unit_price, existing.original_currency) != (
+                row.unit_price,
+                row.original_currency,
+            ):
+                changes.append(
+                    {
+                        "field": "unit_price",
+                        "label": "Original price and currency",
+                        "before": f"{existing.unit_price} {existing.original_currency or '(unverified)'}",
+                        "after": f"{row.unit_price} {row.original_currency}",
+                    }
+                )
+            continue
         if field_name in {"unit_price", "tax_rate"}:
             imported_value = getattr(row, field_name)
         if current_value == imported_value:
@@ -202,6 +221,9 @@ def _preview_row_from_validation(row_result, *, existing_by_id) -> ServicePrevie
             "unit_price": str(validated.unit_price),
             "external_code": validated.external_code or "",
             "category": validated.category_label,
+            "currency": validated.original_currency or "",
+            "currency_status": validated.currency_status,
+            "tax_rate": str(validated.tax_rate),
         },
         service_fields=validated.as_service_fields(),
         present_fields=validated.present_fields,
@@ -211,10 +233,20 @@ def _preview_row_from_validation(row_result, *, existing_by_id) -> ServicePrevie
         changes=changes,
         notes=_booking_notes(validated),
         issues=row_result.issues,
+        existing_revision=validated.existing_revision,
+        existing_state=validated.existing_state,
+        original_currency=validated.original_currency,
+        currency_change=bool(
+            existing is not None
+            and validated.original_currency
+            and existing.original_currency != validated.original_currency
+        ),
     )
 
 
-def build_service_preview(validation: ServiceImportValidationResult, *, business) -> ServicePreviewResult:
+def build_service_preview(
+    validation: ServiceImportValidationResult, *, business
+) -> ServicePreviewResult:
     existing_ids = {
         row.validated_row.existing_service_id
         for row in validation.row_results
@@ -238,9 +270,7 @@ def build_service_preview(validation: ServiceImportValidationResult, *, business
         issue.severity == IssueSeverity.WARNING for issue in validation.parsed_file.issues
     )
     proposed_categories = {
-        row.category["key"]
-        for row in rows
-        if row.category and row.category["will_create"]
+        row.category["key"] for row in rows if row.category and row.category["will_create"]
     }
     summary = ServicePreviewSummary(
         rows_detected=validation.parsed_file.rows_detected,
@@ -248,7 +278,9 @@ def build_service_preview(validation: ServiceImportValidationResult, *, business
         update_count=sum(row.status == ServicePreviewStatus.UPDATE for row in rows),
         review_count=sum(row.status == ServicePreviewStatus.REVIEW for row in rows),
         warning_count=(
-            sum(any(issue.severity == IssueSeverity.WARNING for issue in row.issues) for row in rows)
+            sum(
+                any(issue.severity == IssueSeverity.WARNING for issue in row.issues) for row in rows
+            )
             + file_warnings
         ),
         error_count=sum(row.status == ServicePreviewStatus.ERROR for row in rows) + file_errors,
@@ -259,6 +291,8 @@ def build_service_preview(validation: ServiceImportValidationResult, *, business
         file_issues=validation.parsed_file.issues,
         summary=summary,
         ready=summary.error_count == 0 and summary.review_count == 0 and bool(rows),
+        schema_version=validation.schema_version,
+        currency_context=validation.currency_context,
     )
 
 
@@ -272,7 +306,9 @@ def _serialize_issue(issue: ImportIssue) -> dict[str, Any]:
     }
 
 
-def stored_service_preview_payload(job: ImportJob, preview: ServicePreviewResult) -> StoredPreviewPayload:
+def stored_service_preview_payload(
+    job: ImportJob, preview: ServicePreviewResult
+) -> StoredPreviewPayload:
     return StoredPreviewPayload(
         binding=preview_binding_for_job(job),
         normalized_rows=tuple(
@@ -288,11 +324,17 @@ def stored_service_preview_payload(job: ImportJob, preview: ServicePreviewResult
                 "changes": list(row.changes),
                 "notes": list(row.notes),
                 "issues": [_serialize_issue(issue) for issue in row.issues],
+                "existing_revision": row.existing_revision,
+                "existing_state": row.existing_state,
+                "original_currency": row.original_currency,
+                "currency_change": row.currency_change,
             }
             for row in preview.rows
         ),
         metadata={
-            "schema_version": SERVICE_IMPORT_SCHEMA.version,
+            "schema_version": preview.schema_version,
+            "currency_context": preview.currency_context,
+            "requires_currency_confirmation": any(row.currency_change for row in preview.rows),
             "summary": asdict(preview.summary),
             "file_issues": [_serialize_issue(issue) for issue in preview.file_issues],
             "ready": preview.ready,
@@ -317,15 +359,19 @@ def persist_service_preview(
             raise PermissionDenied("Import job access denied.")
         if (
             locked_job.import_type != ImportType.SERVICES.value
-            or locked_job.schema_version != SERVICE_IMPORT_SCHEMA.version
+            or locked_job.schema_version != validation.schema_version
             or locked_job.file_digest != validation.parsed_file.file_digest
         ):
             raise ValidationError("Import job does not match the Service preview.")
         locked_job.assert_usable()
-        if locked_job.status not in {
-            ImportJob.Status.UPLOADED,
-            ImportJob.Status.VALIDATED,
-        } or locked_job.preview_payload:
+        if (
+            locked_job.status
+            not in {
+                ImportJob.Status.UPLOADED,
+                ImportJob.Status.VALIDATED,
+            }
+            or locked_job.preview_payload
+        ):
             raise ValidationError("This import job has already been previewed.")
 
         preview = build_service_preview(validation, business=business)

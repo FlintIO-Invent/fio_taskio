@@ -11,6 +11,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
 
+from apps.businesses.currency import CURRENCY_QUANTA
 from apps.businesses.localization import format_crm_address, format_crm_address_lines
 from apps.businesses.service_limits import ServiceCapacityQuerySet
 from apps.businesses.usage_limits import CapacityQuerySet, capacity_guard
@@ -235,6 +236,7 @@ class BusinessService(TimeStampedModel):
         default=Decimal("0.00"),
         validators=[MinValueValidator(Decimal("0.00"))],
     )
+    original_currency = models.CharField(max_length=3, null=True, blank=True, editable=False)
     tax_rate = models.DecimalField(
         max_digits=5,
         decimal_places=2,
@@ -261,6 +263,12 @@ class BusinessService(TimeStampedModel):
 
     class Meta:
         ordering = ["name", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(original_currency__in=tuple(CURRENCY_QUANTA)),
+                name="crm_businessservice_original_currency_known",
+            ),
+        ]
         indexes = [
             models.Index(fields=["business", "is_active", "name"]),
             models.Index(fields=["business", "category", "is_active"]),
@@ -294,6 +302,20 @@ class BusinessService(TimeStampedModel):
 
         if not category_is_valid:
             errors["category"] = "Selected service category must belong to the current workspace."
+
+        if self.original_currency and self.business_id and self.business.vertical != "LOGISTICS":
+            errors["original_currency"] = "Original price currency is available only for Logistics."
+        if (
+            self.original_currency
+            and self.business_id
+            and self.pk
+            and self.original_currency != self.business.currency
+            and not getattr(self, "_validating_currency_pair", False)
+            and type(self).objects.filter(pk=self.pk).exclude(unit_price=self.unit_price).exists()
+        ):
+            errors["unit_price"] = (
+                "This price uses a different currency. Review its original denomination."
+            )
 
         if self.default_duration_minutes is not None and self.default_duration_minutes <= 0:
             errors["default_duration_minutes"] = (

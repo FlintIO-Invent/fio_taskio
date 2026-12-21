@@ -9,14 +9,22 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.businesses.currency import unit_amount
+from apps.businesses.currency_services import save_service_currency_pair
 from apps.businesses.models import Business, BusinessUser
 from apps.businesses.usage_limits import QuotaError
-from apps.businesses.utils import SERVICE_MANAGEMENT_ROLES
+from apps.businesses.utils import SERVICE_MANAGEMENT_ROLES, can_use_module
 from apps.crm.models import BusinessService, ImportJob, ServiceCategory
 
 from .preview import PreviewPayloadStore, database_preview_store, preview_binding_for_job
 from .service_preview import ServicePreviewStatus
-from .services import SERVICE_IMPORT_SCHEMA, resolve_service_category
+from .services import (
+    SERVICE_IMPORT_SCHEMA_V2,
+    SERVICE_IMPORT_VERSIONS,
+    resolve_service_category,
+    service_import_currency_context,
+    service_import_revision,
+)
 from .types import ImportType
 
 
@@ -25,6 +33,7 @@ class ServiceImportExecutionCode(StrEnum):
     ALREADY_COMPLETED = "already_completed"
     EXPIRED = "expired"
     NOT_READY = "not_ready"
+    CURRENCY_CONFIRMATION_REQUIRED = "currency_confirmation_required"
     STATE_CHANGED = "state_changed"
     CAPACITY_CHANGED = "capacity_changed"
     PREVIEW_INVALID = "preview_invalid"
@@ -79,6 +88,10 @@ class TrustedServiceRow:
     category_id: int | None
     category_will_create: bool
     category_key: str
+    existing_revision: str | None
+    existing_state: str | None
+    original_currency: str | None
+    currency_change: bool
 
 
 def _result(
@@ -148,9 +161,9 @@ def _validate_service_fields(fields: Any) -> dict[str, Any]:
     return normalized
 
 
-def _trusted_rows(payload, job: ImportJob) -> tuple[TrustedServiceRow, ...]:
+def _trusted_rows(payload, job: ImportJob, *, currency_context) -> tuple[TrustedServiceRow, ...]:
     metadata = payload.metadata
-    if metadata.get("schema_version") != SERVICE_IMPORT_SCHEMA.version:
+    if metadata.get("schema_version") != job.schema_version:
         raise InvalidStoredServicePreview("Stored Service preview schema does not match.")
     if metadata.get("ready") is not True:
         raise InvalidStoredServicePreview("Stored Service preview is not ready.")
@@ -191,16 +204,51 @@ def _trusted_rows(payload, job: ImportJob) -> tuple[TrustedServiceRow, ...]:
         if not label and (category_id is not None or will_create or key):
             raise InvalidStoredServicePreview("Stored blank Service category is invalid.")
 
+        fields = _validate_service_fields(stored.get("service_fields"))
+        revision = stored.get("existing_revision")
+        state = stored.get("existing_state")
+        code = stored.get("original_currency")
+        currency_change = stored.get("currency_change", False)
+        if (
+            (revision is not None and (not isinstance(revision, str) or existing_id is None))
+            or (
+                state is not None
+                and (not isinstance(state, str) or len(state) != 64 or existing_id is None)
+            )
+            or type(currency_change) is not bool
+            or (currency_change and existing_id is None)
+        ):
+            raise InvalidStoredServicePreview(
+                "Stored Service revision or currency change is invalid."
+            )
+        if currency_context is None:
+            if code is not None or currency_change:
+                raise InvalidStoredServicePreview("Stored legacy Service fields contain currency.")
+        else:
+            if (
+                not isinstance(code, str)
+                or code not in currency_context["active"]
+                or (existing_id and not (revision and state))
+            ):
+                raise InvalidStoredServicePreview("Stored Service currency or revision is invalid.")
+            try:
+                unit_amount(fields["unit_price"], code)
+            except ValidationError as exc:
+                raise InvalidStoredServicePreview("Stored Service amount is invalid.") from exc
         trusted.append(
             TrustedServiceRow(
                 row_number=row_number,
                 status=status,
-                service_fields=_validate_service_fields(stored.get("service_fields")),
+                service_fields=fields,
                 existing_service_id=existing_id,
                 category_label=label,
                 category_id=category_id,
                 category_will_create=will_create,
                 category_key=key,
+                existing_revision=revision,
+                existing_state=state,
+                original_currency=code,
+                currency_change=currency_change,
             )
         )
         create_count += status == ServicePreviewStatus.CREATE
@@ -238,6 +286,14 @@ def _recheck_targets(rows: tuple[TrustedServiceRow, ...], *, business) -> None:
         if row.status == ServicePreviewStatus.UPDATE:
             if len(matches) != 1 or matches[0].pk != row.existing_service_id:
                 raise ServiceStateChanged("Service match changed after preview.")
+            if row.existing_revision and matches[0].updated_at.isoformat() != row.existing_revision:
+                raise ServiceStateChanged("The service changed after preview.")
+            if row.existing_state and service_import_revision(matches[0]) != row.existing_state:
+                raise ServiceStateChanged("The service fields changed after preview.")
+            if row.original_currency and (
+                (matches[0].original_currency != row.original_currency) != row.currency_change
+            ):
+                raise ServiceStateChanged("The original currency changed after preview.")
         elif matches:
             raise ServiceStateChanged("Service match changed after preview.")
 
@@ -305,6 +361,9 @@ def _write_services(
     *,
     business,
     created_categories: dict[str, ServiceCategory],
+    actor,
+    currency_confirmed,
+    currency_reason,
 ) -> None:
     for row in rows:
         if row.status == ServicePreviewStatus.UPDATE:
@@ -322,8 +381,19 @@ def _write_services(
         )
         for field_name, value in row.service_fields.items():
             setattr(service, field_name, value)
-        service.full_clean()
-        service.save()
+        if row.original_currency:
+            save_service_currency_pair(
+                business=business,
+                actor=actor,
+                service=service,
+                code=row.original_currency,
+                revision=row.existing_revision,
+                confirmed=currency_confirmed,
+                reason=currency_reason,
+            )
+        else:
+            service.full_clean()
+            service.save()
 
 
 def execute_service_import(
@@ -331,6 +401,8 @@ def execute_service_import(
     job_id,
     business,
     actor,
+    currency_confirmed=False,
+    currency_reason="",
     store: PreviewPayloadStore = database_preview_store,
 ) -> ServiceImportExecutionResult:
     """Commit a bound Service preview as one all-or-none transaction."""
@@ -359,7 +431,7 @@ def execute_service_import(
             or job.business_id != locked_business.pk
             or job.created_by_id != actor.pk
             or job.import_type != ImportType.SERVICES.value
-            or job.schema_version != SERVICE_IMPORT_SCHEMA.version
+            or job.schema_version not in SERVICE_IMPORT_VERSIONS
         ):
             raise PermissionDenied("Import job access denied.")
 
@@ -391,18 +463,39 @@ def execute_service_import(
                 "This Service import is not ready. Create a new preview.",
             )
 
+        if not can_use_module(locked_business, "services"):
+            raise PermissionDenied("Service import write access denied.")
+
         try:
             with transaction.atomic():
                 payload = store.load(preview_binding_for_job(job))
                 if payload is None:
                     raise InvalidStoredServicePreview("Stored preview binding did not match.")
-                rows = _trusted_rows(payload, job)
+                currency_context = service_import_currency_context(locked_business)
+                if (job.schema_version == SERVICE_IMPORT_SCHEMA_V2.version) != (
+                    currency_context is not None
+                ) or payload.metadata.get("currency_context") != currency_context:
+                    raise ServiceStateChanged("Currency configuration changed after preview.")
+                rows = _trusted_rows(payload, job, currency_context=currency_context)
                 _recheck_targets(rows, business=locked_business)
+                if any(row.currency_change for row in rows) and (
+                    currency_confirmed is not True
+                    or not isinstance(currency_reason, str)
+                    or not currency_reason.strip()
+                    or len(currency_reason) > 160
+                ):
+                    return _result(
+                        ServiceImportExecutionCode.CURRENCY_CONFIRMATION_REQUIRED,
+                        "Confirm the original currency changes and provide their source (up to 160 characters).",
+                    )
                 created_categories = _create_categories(rows, business=locked_business)
                 _write_services(
                     rows,
                     business=locked_business,
                     created_categories=created_categories,
+                    actor=actor,
+                    currency_confirmed=currency_confirmed,
+                    currency_reason=currency_reason.strip(),
                 )
         except InvalidStoredServicePreview:
             return _fail_ready_job(
@@ -414,7 +507,7 @@ def execute_service_import(
             return _fail_ready_job(
                 job,
                 ServiceImportExecutionCode.STATE_CHANGED,
-                "Service matches or categories changed after preview. Create a new preview.",
+                "A service, category or currency configuration changed after preview. Create a new preview.",
             )
         except QuotaError as exc:
             return _fail_ready_job(

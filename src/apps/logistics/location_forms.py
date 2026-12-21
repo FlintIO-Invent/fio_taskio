@@ -3,6 +3,8 @@ import uuid
 from django import forms
 from django.db.models import Q
 
+from apps.businesses.models import Business, CurrencyConfiguration
+
 from .dashboard_forms import style_dashboard_fields
 from .location_reference import (
     ROUTE_LOCATION_FIELDS,
@@ -232,6 +234,27 @@ class LogisticsLocationForm(forms.ModelForm):
         if self.instance.pk:
             self.fields["code"].disabled = True
             self.fields["country_code"].disabled = True
+        configuration = CurrencyConfiguration.objects.filter(
+            business=business, is_enabled=True
+        ).first()
+        if configuration is not None:
+            from apps.businesses.currency_services import active_currency_codes
+
+            codes = active_currency_codes(configuration)
+            current = self.instance.default_currency
+            help_text = "Use the business default or set a currency for future charge reviews at this location."
+            if current and current not in codes:
+                help_text += f" The saved code {current} is unavailable. Choose an active currency or inherit."
+            self.fields["default_currency"] = forms.ChoiceField(
+                label="Default operating currency",
+                choices=[
+                    ("", f"Inherit {business.currency}"),
+                    *((c, label) for c, label in Business.Currency.choices if c in codes),
+                ],
+                required=False,
+                initial=current,
+                help_text=help_text,
+            )
         self.fields["reference_code"].help_text = (
             "Optional verified UN/LOCODE. Leave blank if the reference list does not cover this facility."
         )
@@ -240,3 +263,6 @@ class LogisticsLocationForm(forms.ModelForm):
 
     def save(self, commit=True):
         raise NotImplementedError("Use location_services to save authorized facility changes.")
+
+    def clean_default_currency(self):
+        return self.cleaned_data["default_currency"] or None
