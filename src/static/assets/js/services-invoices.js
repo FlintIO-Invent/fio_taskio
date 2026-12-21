@@ -253,7 +253,7 @@ function updateManualServiceOptions(lineItem) {
   }
 }
 
-function addLineItem() {
+function addLineItem(button) {
   const template = document.getElementById('line-item-template');
   const container = document.getElementById('line-items');
   const newItem = template.cloneNode(true);
@@ -266,9 +266,13 @@ function addLineItem() {
     }
   });
   container.appendChild(newItem);
-  newItem.querySelector('input:not([type=hidden]), select')?.focus();
   setServiceSource(newItem, 'custom');
   updateTotals();
+  const firstField = newItem.querySelector('.service-source-select, input[name$="description"]');
+  const scrollOptions = { block: 'nearest', inline: 'nearest', behavior: 'instant' };
+  button.scrollIntoView(scrollOptions);
+  firstField?.scrollIntoView(scrollOptions);
+  firstField?.focus({ preventScroll: true });
 }
 
 function removeLineItem(button) {
@@ -334,7 +338,8 @@ document.querySelectorAll('.line-item:not(#line-item-template)').forEach(lineIte
 updateTotals();
 
 root.addEventListener('click', event => {
-  if (event.target.closest('[data-add-line]')) addLineItem();
+  const addButton = event.target.closest('[data-add-line]');
+  if (addButton) addLineItem(addButton);
   const button = event.target.closest('[data-remove-line]');
   if (button) removeLineItem(button);
 });
