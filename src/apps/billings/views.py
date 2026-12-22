@@ -1,5 +1,6 @@
 import logging
 import re
+from contextlib import nullcontext
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from urllib.parse import quote
@@ -884,48 +885,59 @@ def invoice_preview(request: HttpRequest, invoice_id: int) -> HttpResponse:
 @financial_write_required(accounting=True)
 def invoice_email_send(request: HttpRequest, invoice_id: int) -> HttpResponse:
     current_business = request.current_business
-    invoice = get_object_or_404(
-        _invoice_queryset_for_business(current_business, request.user).prefetch_related("lines"),
-        pk=invoice_id,
-    )
-    recipient = (invoice.client.email or "").strip()
+    is_services = current_business.vertical == Business.Vertical.SERVICE
+    with transaction.atomic() if is_services else nullcontext():
+        if is_services:
+            # Use the same lock order as issuance and Services invoice saves.
+            current_business = Business.objects.select_for_update().get(pk=current_business.pk)
+        invoices = _invoice_queryset_for_business(current_business, request.user)
+        if is_services:
+            invoices = invoices.select_for_update(of=("self",))
+        invoice = get_object_or_404(invoices.prefetch_related("lines"), pk=invoice_id)
+        recipient = (invoice.client.email or "").strip()
 
-    try:
-        validate_email(recipient)
-    except ValidationError:
-        messages.error(
-            request,
-            "This client does not have a valid email address. Add one before sending the invoice.",
-        )
-        return redirect("invoice_detail", invoice_id=invoice.id)
+        try:
+            validate_email(recipient)
+        except ValidationError:
+            messages.error(
+                request,
+                "This client does not have a valid email address. Add one before sending the invoice.",
+            )
+            return redirect("invoice_detail", invoice_id=invoice.id)
 
-    _operational_invoice_links(request, invoice)
-    try:
-        pdf_bytes = render_invoice_pdf(
-            invoice,
-            current_business=current_business,
-            include_notes=False,
-            actor=request.user,
-        )
-    except Exception:
-        logger.exception("Failed to generate invoice email PDF for invoice_id=%s", invoice.id)
-        messages.error(request, "Invoice PDF could not be generated, so no email was sent.")
-        return redirect("invoice_detail", invoice_id=invoice.id)
+        _operational_invoice_links(request, invoice)
+        footer = invoice.footer_for_first_publication() if is_services else None
+        if footer is not None:
+            invoice.invoice_footer_snapshot = footer
+        try:
+            pdf_bytes = render_invoice_pdf(
+                invoice,
+                current_business=current_business,
+                include_notes=False,
+                actor=request.user,
+            )
+        except Exception:
+            logger.exception("Failed to generate invoice email PDF for invoice_id=%s", invoice.id)
+            messages.error(request, "Invoice PDF could not be generated, so no email was sent.")
+            return redirect("invoice_detail", invoice_id=invoice.id)
 
-    filename = invoice_pdf_filename(invoice)
-    if not send_invoice_email(invoice, pdf_bytes=pdf_bytes, filename=filename, actor=request.user):
-        messages.error(
-            request,
-            "Invoice email could not be sent. Check email settings and try again.",
-        )
-        return redirect("invoice_detail", invoice_id=invoice.id)
+        filename = invoice_pdf_filename(invoice)
+        if not send_invoice_email(
+            invoice, pdf_bytes=pdf_bytes, filename=filename, actor=request.user
+        ):
+            messages.error(
+                request, "Invoice email could not be sent. Check email settings and try again."
+            )
+            return redirect("invoice_detail", invoice_id=invoice.id)
 
-    now = timezone.now()
-    Invoice.objects.filter(pk=invoice.pk).update(
-        emailed_at=now,
-        emailed_to=recipient,
-        email_send_count=F("email_send_count") + 1,
-    )
+        updates = {
+            "emailed_at": timezone.now(),
+            "emailed_to": recipient,
+            "email_send_count": F("email_send_count") + 1,
+        }
+        if footer is not None:
+            updates["invoice_footer_snapshot"] = footer
+        Invoice.objects.filter(pk=invoice.pk).update(**updates)
     log_activity(
         actor=request.user,
         action_type=ActivityLog.ActionType.EMAIL_SENT,

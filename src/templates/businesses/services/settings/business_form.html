@@ -83,6 +83,9 @@
               {% if form.cancellation_service_charge %}<div class="col-12 col-md-6">{% include 'businesses/services/settings/field.html' with field=form.cancellation_service_charge only %}</div>{% endif %}
               <div class="col-12 col-md-6">{% include 'businesses/services/settings/field.html' with field=form.invoice_prefix label='Invoice prefix' only %}</div>
               <div class="col-12 col-md-6">{% include 'businesses/services/settings/field.html' with field=form.invoice_start_number label='Invoice start number' only %}</div>
+              {% if form.invoice_footer %}
+                <div class="col-12">{% include 'businesses/services/settings/field.html' with field=form.invoice_footer only %}</div>
+              {% endif %}
             </div>
           </div>
         </section>

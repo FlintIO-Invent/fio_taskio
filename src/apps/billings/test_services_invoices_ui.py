@@ -1,7 +1,7 @@
 """Real Services forms retain routes, posted names, tenant context and action guards."""
 
 from datetime import UTC, datetime
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
 from django.template.loader import render_to_string
@@ -138,6 +138,65 @@ class ServicesInvoiceUITests(TestCase):
         self.assertEqual(Invoice.objects.filter(pk=self.invoice.pk).values().get(), before)
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
+
+    def test_issuance_freezes_footer_across_preview_and_print(self):
+        self.business.invoice_footer = "Original company details"
+        self.business.save(update_fields=["invoice_footer"])
+        self.invoice.notes = "Retained invoice notes"
+        self.invoice.save(update_fields=["notes"])
+        stale_invoice = Invoice.objects.get(pk=self.invoice.pk)
+        issue_url = reverse("invoice_change_status", args=[self.invoice.pk])
+        self.assertEqual(self.client.post(issue_url, {"status": "SENT"}).status_code, 302)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, Invoice.Status.SENT)
+        self.assertEqual(self.invoice.invoice_footer_snapshot, "Original company details")
+        stale_invoice.save(update_fields=["invoice_footer_snapshot"])
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.invoice_footer_snapshot, "Original company details")
+
+        self.business.invoice_footer = "Updated company details"
+        self.business.save(update_fields=["invoice_footer"])
+        preview = self.client.get(reverse("invoice_preview", args=[self.invoice.pk]))
+        self.assertContains(preview, "Original company details")
+        self.assertNotContains(preview, "Updated company details")
+        self.assertNotContains(preview, "Retained invoice notes")
+        detail = self.client.get(reverse("invoice_detail", args=[self.invoice.pk]))
+        self.assertContains(detail, 'class="internal-notes d-print-none"')
+        self.assertContains(detail, 'class="internal-notes d-none d-print-block"')
+        self.assertContains(detail, "Original company details")
+        self.assertContains(detail, "Retained invoice notes")
+
+    @patch("apps.billings.views.send_invoice_email")
+    def test_first_successful_email_freezes_footer_without_issuing_the_draft(self, deliver):
+        url = reverse("invoice_email_send", args=[self.invoice.pk])
+        self.business.invoice_footer = "Footer on failed attempt"
+        self.business.save(update_fields=["invoice_footer"])
+        deliver.return_value = False
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.invoice.refresh_from_db()
+        self.assertIsNone(self.invoice.invoice_footer_snapshot)
+        self.assertEqual(self.invoice.email_send_count, 0)
+
+        self.business.invoice_footer = "Footer on sent draft"
+        self.business.save(update_fields=["invoice_footer"])
+        deliver.return_value = True
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.invoice_footer_snapshot, "Footer on sent draft")
+        self.assertEqual(self.invoice.status, Invoice.Status.DRAFT)
+        self.assertEqual(self.invoice.email_send_count, 1)
+
+        self.business.invoice_footer = "New default"
+        self.business.save(update_fields=["invoice_footer"])
+        self.assertEqual(self.client.post(url).status_code, 302)
+        issue = self.client.post(
+            reverse("invoice_change_status", args=[self.invoice.pk]), {"status": "SENT"}
+        )
+        self.assertEqual(issue.status_code, 302)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, Invoice.Status.SENT)
+        self.assertEqual(self.invoice.invoice_footer_snapshot, "Footer on sent draft")
+        self.assertEqual(self.invoice.email_send_count, 2)
 
     def test_logistics_does_not_load_services_assets(self):
         # Access the shared templates with an existing request/context; rendering proves

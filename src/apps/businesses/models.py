@@ -31,6 +31,8 @@ from .plan_catalog import (
 from .service_limits import ServiceCapacityQuerySet
 from .usage_limits import capacity_guard
 
+INVOICE_FOOTER_MAX_LENGTH = 2000
+
 
 def default_business_invitation_expiry():
     return timezone.now() + timedelta(days=7)
@@ -136,6 +138,7 @@ class Business(TimeStampedModel):
     logistics_default_vessel = models.CharField(max_length=160, blank=True, default="")
     logistics_default_carrier = models.CharField(max_length=160, blank=True, default="")
     invoice_start_number = models.PositiveIntegerField(default=1)
+    invoice_footer = models.CharField(max_length=INVOICE_FOOTER_MAX_LENGTH, blank=True, default="")
     is_active = models.BooleanField(default=True)
 
     class Meta:

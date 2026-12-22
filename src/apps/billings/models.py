@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 
+from apps.businesses.models import INVOICE_FOOTER_MAX_LENGTH, Business
 from apps.businesses.service_limits import ServiceCapacityQuerySet
 from apps.businesses.usage_limits import capacity_guard
 from apps.crm.models import Client, TimeStampedModel
@@ -55,6 +56,9 @@ class Invoice(TimeStampedModel):
 
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
     notes = models.TextField(blank=True)
+    invoice_footer_snapshot = models.CharField(
+        max_length=INVOICE_FOOTER_MAX_LENGTH, blank=True, null=True, editable=False
+    )
     emailed_at = models.DateTimeField(null=True, blank=True)
     emailed_to = models.EmailField(blank=True)
     email_send_count = models.PositiveIntegerField(default=0)
@@ -90,6 +94,25 @@ class Invoice(TimeStampedModel):
         from .presentation import present_invoice
 
         return present_invoice(self)
+
+    def footer_for_first_publication(self) -> str | None:
+        if (
+            self.business.vertical == Business.Vertical.SERVICE
+            and self.invoice_footer_snapshot is None
+            and self.status == self.Status.DRAFT
+            and self.emailed_at is None
+            and self.email_send_count == 0
+        ):
+            return self.business.invoice_footer
+        return None
+
+    @property
+    def document_footer(self) -> str:
+        if self.business.vertical != Business.Vertical.SERVICE:
+            return ""
+        if self.invoice_footer_snapshot is not None:
+            return self.invoice_footer_snapshot
+        return self.footer_for_first_publication() or ""
 
     def delete(self, *args, **kwargs):
         if self.payments.exists():
@@ -220,6 +243,22 @@ class Invoice(TimeStampedModel):
 
     @capacity_guard
     def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        if (
+            not self._state.adding
+            and self.business.vertical == Business.Vertical.SERVICE
+            and (fields is None or "invoice_footer_snapshot" in fields)
+        ):
+            # The Services capacity guard holds the workspace lock during this save.
+            # Preserve an already published footer when a stale object is written.
+            saved_footer = (
+                type(self).objects.using(kwargs.get("using") or self._state.db)
+                .filter(pk=self.pk)
+                .values_list("invoice_footer_snapshot", flat=True)
+                .first()
+            )
+            if saved_footer is not None:
+                self.invoice_footer_snapshot = saved_footer
         if self.business_id and self.business.vertical == "LOGISTICS":
             from django.utils import timezone
 
