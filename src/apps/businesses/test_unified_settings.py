@@ -101,6 +101,46 @@ class UnifiedSettingsTests(TestCase):
                 self.assertEqual(model_to_dict(self.employee), other_user)
                 self.assertEqual(list(Business.objects.order_by("pk").values()), business_before)
 
+    def test_invoice_footer_is_services_only_and_saves_to_the_current_workspace(self):
+        url = reverse("business_settings")
+        self.role(self.services, BusinessUser.Role.OWNER)
+        first = self.client.get(url)
+        self.assertContains(first, 'name="invoice_footer"')
+        form = first.context["form"]
+        data = {
+            name: (form[name].value() if form[name].value() is not None else "")
+            for name in form.fields
+        }
+        data.update(section="business", country="Sint Maarten", business_id=self.other.pk)
+        footer = "Registration 12345\nBilling contact: accounts@example.test"
+        response = self.client.post(url, data | {"invoice_footer": footer})
+        self.assertRedirects(
+            response, url, msg_prefix=str(response.context["form"].errors) if response.status_code == 200 else ""
+        )
+        self.services.refresh_from_db()
+        self.other.refresh_from_db()
+        self.assertEqual(self.services.invoice_footer, footer)
+        self.assertEqual(self.other.invoice_footer, "")
+        self.assertContains(self.client.get(url), "Registration 12345")
+
+        response = self.client.post(url, data | {"invoice_footer": "x" * 2001})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("invoice_footer", response.context["form"].errors)
+        data.pop("invoice_footer")
+        self.assertRedirects(self.client.post(url, data), url)
+        self.services.refresh_from_db()
+        self.assertEqual(self.services.invoice_footer, footer)
+
+        self.role(self.services, BusinessUser.Role.VIEWER)
+        self.assertNotContains(self.client.get(url), 'name="invoice_footer"')
+        self.assertEqual(self.client.post(url, data | {"invoice_footer": ""}).status_code, 403)
+        self.role(self.services, BusinessUser.Role.OWNER)
+        self.assertRedirects(self.client.post(url, data | {"invoice_footer": ""}), url)
+        self.services.refresh_from_db()
+        self.assertEqual(self.services.invoice_footer, "")
+        self.role(self.business, BusinessUser.Role.OWNER)
+        self.assertNotContains(self.client.get(url), 'name="invoice_footer"')
+
     def test_business_saves_are_scoped_and_restricted(self):
         profile = SaaSUserProfile.objects.create(
             user=self.owner, currency_code="XCD", invoice_prefix="OLD"

@@ -218,6 +218,8 @@ class BusinessSettingsForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.vertical != Business.Vertical.SERVICE:
+            self.fields.pop("invoice_footer")
         if self.instance.vertical == Business.Vertical.LOGISTICS:
             from apps.logistics.location_forms import geographic_country_field
 
@@ -342,6 +344,7 @@ class BusinessSettingsForm(forms.ModelForm):
             "logistics_default_carrier",
             "invoice_prefix",
             "invoice_start_number",
+            "invoice_footer",
             "address_line_1",
             "address_line_2",
             "city",
@@ -386,6 +389,7 @@ class BusinessSettingsForm(forms.ModelForm):
                 attrs={"class": "form-control", "placeholder": "INV"}
             ),
             "invoice_start_number": forms.NumberInput(attrs={"class": "form-control", "min": 1}),
+            "invoice_footer": forms.Textarea(attrs={"class": "form-control", "rows": 4}),
             "address_line_1": forms.TextInput(
                 attrs={"class": "form-control", "placeholder": "Street and building number"}
             ),
@@ -429,6 +433,10 @@ class BusinessSettingsForm(forms.ModelForm):
         }
         help_texts = {
             "country": "Country or territory where this business primarily operates.",
+            "invoice_footer": (
+                "Company information for customer invoices, up to 2,000 characters. "
+                "Applies to drafts before they are issued or emailed."
+            ),
             "timezone": "Use an IANA timezone like Europe/Amsterdam or America/Lower_Princes.",
             "default_locale": "Optional locale for future formatting, such as nl-NL, en-SX, or en-US.",
             "tax_label": "Examples: VAT, BTW, GST, Sales tax, or Tax.",

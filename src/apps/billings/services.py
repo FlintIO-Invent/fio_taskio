@@ -269,6 +269,10 @@ def change_invoice_status(*, business, actor, invoice, status):
 
         validate_invoice_charge_bindings(selected)
     previous_status = selected.status
+    if status == Invoice.Status.SENT:
+        footer = selected.footer_for_first_publication()
+        if footer is not None:
+            selected.invoice_footer_snapshot = footer
     selected.status = status
     selected.save()
     log_activity(

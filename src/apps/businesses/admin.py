@@ -42,6 +42,7 @@ class LogisticsApplicationLinkFilter(admin.SimpleListFilter):
 
 @admin.register(Business)
 class BusinessAdmin(admin.ModelAdmin):
+    exclude = ("invoice_footer",)
     deletion_workflow_notice = (
         "Businesses cannot be deleted in Django Admin. Use the controlled "
         "business closure and purge workflow so related records can be reviewed safely."
