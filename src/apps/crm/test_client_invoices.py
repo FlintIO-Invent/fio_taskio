@@ -48,7 +48,7 @@ class ClientInvoiceTests(TestCase):
         response = self.detail(customer)
 
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "crm/main/client_invoice.html")
+        self.assertTemplateUsed(response, "crm/services/clients/invoices.html")
         self.assertEqual(list(response.context["client_invoices"]), [own])
         self.assertContains(response, reverse("invoice_detail", args=[own.pk]))
         self.assertContains(response, "125.00")
@@ -58,17 +58,19 @@ class ClientInvoiceTests(TestCase):
     def test_invoice_history_is_paginated_with_stable_ordering(self):
         self._enable_invoicing_for_business()
         customer = self.customer()
-        invoices = [self.invoice(customer, f"PAGE-{index:03}") for index in range(8)]
+        invoices = [self.invoice(customer, f"PAGE-{index:03}") for index in range(22)]
         self.client.force_login(self.user)
 
-        first = self.detail(customer)
-        second = self.detail(customer, invoice_page=2)
+        first = self.detail(customer, scope=["one", "two"])
+        second = self.detail(customer, scope=["one", "two"], invoice_page=2)
 
         self.assertEqual(list(first.context["client_invoices"]), list(reversed(invoices[2:])))
-        self.assertEqual(first.context["client_invoices"].paginator.count, 8)
-        self.assertContains(first, "?invoice_page=2#client-invoices")
+        self.assertEqual(first.context["client_invoices"].paginator.count, 22)
+        self.assertContains(first, "Showing 1–20 of 22 invoices")
+        self.assertContains(first, "?scope=one&amp;scope=two&amp;invoice_page=2#client-invoices")
         self.assertEqual(list(second.context["client_invoices"]), list(reversed(invoices[:2])))
-        self.assertContains(second, "?invoice_page=1#client-invoices")
+        self.assertContains(second, "Showing 21–22 of 22 invoices")
+        self.assertContains(second, "?scope=one&amp;scope=two&amp;invoice_page=1#client-invoices")
         self.assertEqual(self.detail(customer, invoice_page="invalid").status_code, 200)
 
     def test_empty_invoice_history_has_a_clear_empty_state(self):

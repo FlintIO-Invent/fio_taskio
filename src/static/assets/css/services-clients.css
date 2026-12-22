@@ -47,6 +47,57 @@ html[data-bs-theme="dark"] :is(.mm-services-clients,.mm-services-clients-inline)
 @media(max-width:1199.98px){.mm-sc-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mm-sc-profile-grid{grid-template-columns:minmax(0,1fr)}.mm-sc-form-layout{grid-template-columns:minmax(0,1fr)}.mm-sc-section-index{position:static;flex-direction:row;flex-wrap:wrap}.mm-services-clients .mm-sc-section-index a{border-inline-start:0;border-bottom:2px solid var(--mm-sc-divider)}.mm-sc-records,.mm-sc-records tbody{display:block}.mm-sc-records thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.mm-sc-records tr{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:12px 16px;padding:16px 20px;border-top:1px solid var(--mm-sc-divider)}.mm-services-clients .mm-sc-records td{display:block;padding:0;border:0}.mm-sc-records td::before{content:attr(data-label);display:block;font-size:14px;color:var(--mm-sc-secondary);margin-bottom:4px}.mm-sc-select{grid-column:1;grid-row:1}.mm-sc-identity{grid-column:2/-1;grid-row:1}.mm-sc-contact{grid-column:2}.mm-sc-locality{grid-column:3}.mm-sc-activity{grid-column:2}.mm-sc-row-actions{grid-column:3}.mm-sc-row-actions .btn{width:auto;flex:1}}
 @media(max-width:767.98px){.mm-services-clients{font-size:16px;padding-inline:16px}.mm-services-clients h1{font-size:28px;line-height:34px}.mm-sc-header{display:block;margin-bottom:20px}.mm-sc-header>.mm-sc-actions{margin-top:16px}.mm-sc-header>.mm-sc-actions .btn{flex:1 1 140px}.mm-sc-stack,.mm-sc-profile-grid{gap:16px}.mm-services-clients .card-body,.mm-services-clients .card-header{padding:16px}.mm-sc-filter-grid,.mm-sc-data-grid,.mm-sc-form-grid{grid-template-columns:minmax(0,1fr)!important}.mm-sc-filter-grid .mm-sc-actions>.btn{flex:1}.mm-sc-toolbar,.mm-sc-pagination{padding:12px 16px}.mm-sc-toolbar>.mm-sc-actions{width:100%;justify-content:space-between}.mm-sc-toolbar .form-label{width:100%}.mm-sc-toolbar .form-select{width:auto;flex:1}.mm-sc-toolbar .sort{padding-inline:8px}.mm-sc-records tr{grid-template-columns:44px minmax(0,1fr);padding:16px;gap:8px 12px}.mm-sc-contact,.mm-sc-locality,.mm-sc-activity,.mm-sc-row-actions{grid-column:2}.mm-sc-records .mm-sc-avatar{display:none}.mm-services-clients a.mm-sc-record-name{font-size:16px}.mm-sc-row-actions .mm-sc-actions{gap:8px;margin-top:8px}.mm-sc-profile-identity{align-items:start}.mm-sc-profile-identity .mm-sc-avatar{width:44px;height:44px;font-size:16px}.mm-services-clients .mm-sc-disclosure>summary{padding:16px}.mm-sc-section-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.mm-services-clients .mm-sc-section-links a{justify-content:center}.mm-services-clients #client-invoices>.card-body>.row{grid-template-columns:minmax(0,1fr)}.mm-sc-related-row{flex-wrap:wrap}.mm-sc-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.mm-sc-form-footer .btn{flex:1 1 140px}.mm-sc-import-records,.mm-sc-import-records tbody{display:block}.mm-sc-import-records thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}.mm-sc-import-records tr{display:grid;grid-template-columns:minmax(0,1fr);padding:16px;border-top:1px solid var(--mm-sc-divider);gap:12px}.mm-services-clients .mm-sc-import-records td{display:block;border:0;padding:0}.mm-sc-import-records td::before{content:attr(data-label);display:block;font-size:14px;color:var(--mm-sc-secondary);margin-bottom:4px}}
 @media(prefers-reduced-motion:reduce){:is(.mm-services-clients,.mm-services-clients-inline) *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.mm-sc-invoice-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.mm-sc-invoice-table :is(th, td) {
+  padding: 8px 12px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.mm-sc-invoice-table th {
+  color: var(--mm-sc-secondary);
+  background: var(--mm-sc-header);
+  text-align: start;
+  font-weight: 600;
+}
+.mm-sc-invoice-table th:first-child { width: 21%; }
+.mm-sc-invoice-table th:nth-child(2) { width: 25%; }
+.mm-sc-invoice-table th:nth-child(3) { width: 23%; }
+.mm-sc-invoice-table th:nth-child(4) { width: 17%; }
+.mm-sc-invoice-table td { border-top: 1px solid var(--mm-sc-divider); }
+.mm-sc-invoice-table strong { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1199px) {
+  .mm-sc-invoice-table, .mm-sc-invoice-table tbody { display: block; }
+  .mm-sc-invoice-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .mm-sc-invoice-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--mm-sc-divider);
+  }
+  .mm-sc-invoice-table td { display: block; padding: 0; border: 0; }
+  .mm-sc-invoice-table td:first-child { grid-column: 1 / -1; }
+  .mm-sc-invoice-table td[data-label]:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--mm-sc-secondary);
+    margin-bottom: 4px;
+  }
+  .mm-sc-invoice-table td:last-child { place-self: end; }
+}
 /* Phoenix's shared section utility adds block padding to <section class=card>.
    These working panels use the card header/body spacing above. */
 .mm-services-clients .card{padding:0}

@@ -1611,10 +1611,17 @@ def staff_client_detail(request: HttpRequest, client_id: int) -> HttpResponse:
             business=current_business,
             actor=request.user,
         ).order_by("-created_at", "-pk")
+        is_services = current_business.vertical == Business.Vertical.SERVICE
         context.update(
             show_client_invoices=True,
-            client_invoices=Paginator(client_invoices, 6).get_page(request.GET.get("invoice_page")),
+            client_invoices=Paginator(client_invoices, 20 if is_services else 6).get_page(
+                request.GET.get("invoice_page")
+            ),
         )
+        if is_services:
+            page_parameters = request.GET.copy()
+            page_parameters.pop("invoice_page", None)
+            context["client_invoice_page_query"] = page_parameters.urlencode()
     if (
         current_business.vertical == Business.Vertical.LOGISTICS
         and can_view_module(current_business, "parcels")
