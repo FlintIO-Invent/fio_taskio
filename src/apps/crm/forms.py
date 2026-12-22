@@ -285,7 +285,40 @@ class CRMAddressStyleMixin:
         )
 
 
-class PrivateClientForm(CRMAddressStyleMixin, forms.ModelForm):
+class MinimalClientDetailsMixin:
+    identity_fields = ("first_name", "last_name", "company_name")
+    defaulted_creation_fields = ()
+
+    def __init__(self, *args, minimal_details=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.minimal_details = minimal_details
+        if minimal_details:
+            for name in (*self.identity_fields, "email", "phone", "street_address"):
+                self.fields[name].required = False
+            if self.instance._state.adding:
+                for name in self.defaulted_creation_fields:
+                    self.fields[name].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.minimal_details:
+            if not any(cleaned.get(name) for name in self.identity_fields):
+                self.add_error(None, "Enter a first name, last name, or company name.")
+            if self.instance._state.adding:
+                for name in self.defaulted_creation_fields:
+                    if name in cleaned and not cleaned[name]:
+                        cleaned[name] = self.instance._meta.get_field(name).get_default()
+        return cleaned
+
+
+class PrivateClientForm(CRMAddressStyleMixin, MinimalClientDetailsMixin, forms.ModelForm):
+    defaulted_creation_fields = (
+        "client_type",
+        "preferred_contact_method",
+        "client_status",
+        "priority",
+    )
+
     def __init__(self, *args, business=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.address_style_data = _public_booking_address_style_data()
@@ -491,8 +524,15 @@ class PrivateClientForm(CRMAddressStyleMixin, forms.ModelForm):
         }
 
 
-class QuickClientForm(forms.ModelForm):
+class QuickClientForm(MinimalClientDetailsMixin, forms.ModelForm):
     """Collect the client details required while drafting another record."""
+
+    @property
+    def client_label(self):
+        client = self.instance
+        if self.minimal_details and not (client.first_name or client.last_name):
+            return client.company_name
+        return str(client)
 
     class Meta:
         model = Client

@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Exists, F, OuterRef, Q
@@ -24,6 +25,7 @@ from apps.businesses.utils import (
     business_limit_reached,
     business_module_required,
     business_role_required,
+    can_view_module,
     get_business_limit_reached_message,
 )
 from apps.crm.forms import QuickClientForm
@@ -697,7 +699,9 @@ def invoice_quick_create_client(request: HttpRequest) -> JsonResponse:
             status=400,
         )
 
-    form = QuickClientForm(request.POST)
+    form = QuickClientForm(
+        request.POST, minimal_details=current_business.vertical == Business.Vertical.SERVICE
+    )
     if not form.is_valid():
         return JsonResponse(
             {
@@ -717,7 +721,7 @@ def invoice_quick_create_client(request: HttpRequest) -> JsonResponse:
         {
             "client": {
                 "id": client.pk,
-                "label": str(client),
+                "label": form.client_label,
             }
         },
         status=201,
@@ -806,6 +810,8 @@ def invoice_detail(request: HttpRequest, invoice_id: int) -> HttpResponse:
         **_operational_invoice_links(request, invoice),
         **invoice_ui_permissions(business=current_business, actor=request.user, invoice=invoice),
     }
+    if current_business.vertical == Business.Vertical.SERVICE:
+        context["can_view_invoice_client"] = can_view_module(current_business, "crm")
     from .payment_views import payment_context
 
     context.update(payment_context(business=current_business, actor=request.user, invoice=invoice))
@@ -931,9 +937,9 @@ def invoice_list(request: HttpRequest) -> HttpResponse:
         Rendered invoice list page.
     """
     current_business = request.current_business
-    invoices = _invoice_queryset_for_business(current_business, request.user).order_by(
-        "-created_at"
-    )
+    services = current_business.vertical == Business.Vertical.SERVICE
+    ordering = ("-created_at", "-pk") if services else ("-created_at",)
+    invoices = _invoice_queryset_for_business(current_business, request.user).order_by(*ordering)
 
     # Preserve existing status links while presenting lifecycle independently.
     status_filter = request.GET.get("status")
@@ -944,26 +950,27 @@ def invoice_list(request: HttpRequest) -> HttpResponse:
         invoices = invoices.filter(status__in=(Invoice.Status.SENT, Invoice.Status.PAID))
     elif lifecycle_filter in ("DRAFT", "CANCELLED"):
         invoices = invoices.filter(status=lifecycle_filter)
-    presentations = [(invoice, present_invoice(invoice)) for invoice in invoices]
-    review_invoices = [invoice for invoice, financial in presentations if financial.review_required]
-    if status_filter in ("OUTSTANDING", "UNPAID", "PARTIAL", "PAID", "REVIEW"):
-        matching_ids = [
-            invoice.pk
-            for invoice, financial in presentations
-            if (
-                financial.collectible
-                if status_filter == "OUTSTANDING"
-                else (
-                    financial.verified_paid
-                    if status_filter == "PAID"
-                    else (
-                        financial.review_required
-                        if status_filter == "REVIEW"
-                        else financial.collectible and financial.payment_status == status_filter
-                    )
+    use_payment_projection = status_filter in ("OUTSTANDING", "UNPAID", "PARTIAL", "PAID", "REVIEW")
+    review_invoices = []
+    matching_ids = []
+    page_size = 20
+    if use_payment_projection or not services:
+        # These filters require the existing validated ledger projection for membership.
+        candidates = invoices.iterator(chunk_size=200) if services else invoices
+        for invoice in candidates:
+            financial = present_invoice(invoice)
+            if financial.review_required and (not services or len(review_invoices) < page_size):
+                review_invoices.append(invoice)
+            if use_payment_projection and (
+                (status_filter == "REVIEW" and financial.review_required)
+                or (status_filter == "PAID" and financial.verified_paid)
+                or (
+                    financial.collectible
+                    and status_filter in ("OUTSTANDING", financial.payment_status)
                 )
-            )
-        ]
+            ):
+                matching_ids.append(invoice.pk)
+    if use_payment_projection:
         invoices = invoices.filter(pk__in=matching_ids)
     elif status_filter == "REFUNDED":
         # Refunds are ledger entries, independent of the invoice lifecycle status.
@@ -1005,6 +1012,22 @@ def invoice_list(request: HttpRequest) -> HttpResponse:
         "current_lifecycle": lifecycle_filter,
         "review_invoices": review_invoices if status_filter != "REVIEW" else [],
     }
+    if services:
+        page = Paginator(invoices, page_size).get_page(request.GET.get("page"))
+        rows = [(invoice, present_invoice(invoice)) for invoice in page]
+        page_parameters = request.GET.copy()
+        page_parameters.pop("page", None)
+        context.update(
+            invoices=page.object_list,
+            invoice_rows=rows,
+            invoice_page=page,
+            invoice_page_query=page_parameters.urlencode(),
+            can_view_invoice_client=can_view_module(current_business, "crm"),
+        )
+        if not use_payment_projection:
+            context["review_invoices"] = [
+                invoice for invoice, financial in rows if financial.review_required
+            ]
     return render(request, "billings/invoice_list.html", context)
 
 

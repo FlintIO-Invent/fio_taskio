@@ -1,0 +1,17 @@
+{% if client.pk %}
+  {% with full_name=client.first_name|add:' '|add:client.last_name client_key=client.pk|stringformat:'s' %}
+    {% if client.first_name or client.last_name %}
+      {% firstof full_name as client_name %}
+    {% else %}
+      {% firstof client.company_name 'Client #'|add:client_key as client_name %}
+    {% endif %}
+    {% if can_view_invoice_client and client.business_id == current_business.pk %}
+      <a class="invoice-client-link{% if printable %} d-print-none{% endif %}" href="{% url 'staff_client_detail' client.pk %}">{{ client_name }}</a>
+      {% if printable %}<span class="d-none d-print-inline">{{ client_name }}</span>{% endif %}
+    {% else %}
+      {{ client_name }}
+    {% endif %}
+  {% endwith %}
+{% else %}
+  Client unavailable
+{% endif %}

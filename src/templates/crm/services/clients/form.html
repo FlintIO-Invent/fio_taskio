@@ -1,5 +1,5 @@
 <div class="content mm-services-clients" data-services-clients="form">
-  <header class="mm-sc-header"><div><p class="mm-sc-eyebrow">Motionmate Services</p><h1>{% if clients_mode == 'edit' %}Edit {% if client.first_name or client.last_name %}{{ client.first_name }} {{ client.last_name }}{% else %}Client #{{ client.pk }}{% endif %}{% else %}Create client{% endif %}</h1><p class="mm-sc-supporting">Client details for {{ current_business.name }}. Required fields are marked.</p></div></header>
+  <header class="mm-sc-header"><div><p class="mm-sc-eyebrow">Motionmate Services</p><h1>{% if clients_mode == 'edit' %}Edit {% if client.first_name or client.last_name %}{{ client.first_name }} {{ client.last_name }}{% else %}Client #{{ client.pk }}{% endif %}{% else %}Create client{% endif %}</h1><p class="mm-sc-supporting">Client details for {{ current_business.name }}.</p></div></header>
   <nav class="mm-sc-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'staff_client_list' %}">Clients</a><span aria-hidden="true">/</span>{% if clients_mode == 'edit' %}<a href="{% url 'staff_client_detail' client.pk %}">Back to details</a><span aria-hidden="true">/</span><span>Edit</span>{% else %}<span>Create</span>{% endif %}</nav>
   {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</div>{% endfor %}
   <div id="client-form-error-summary" class="alert alert-danger{% if not form.errors %} d-none{% endif %}" role="alert" tabindex="-1" data-clients-error-summary>
@@ -19,7 +19,7 @@
 {% include "crm/services/clients/field.html" with field=form.first_name %}
 {% include "crm/services/clients/field.html" with field=form.last_name %}
 {% include "crm/services/clients/field.html" with field=form.company_name %}
-<p class="mm-sc-supporting mm-sc-wide">Company name is required for both businesses and individuals.</p>
+<p class="mm-sc-supporting mm-sc-wide">Enter a first name, last name, or company name.</p>
 {% include "crm/services/clients/field.html" with field=form.email %}
 {% include "crm/services/clients/field.html" with field=form.phone %}
 </div></div></details>
