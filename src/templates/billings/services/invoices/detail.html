@@ -12,6 +12,7 @@
   </div></section>{% include 'billings/services/invoices/payments.html' %}</div>
   <aside class="stack" aria-label="Invoice actions"><section class="card"><header class="card-header"><h2>Actions</h2></header><div class="card-body action-stack">
     {% if can_record_payment %}<a class="btn btn-primary" href="{% url 'invoice_payment_record' invoice.pk %}">Record customer payment</a>{% endif %}
+    <a class="btn btn-phoenix-secondary" href="{% url 'invoice_preview' invoice.pk %}" target="_blank" rel="noopener" aria-label="Preview Invoice (opens in a new tab)">Preview Invoice</a>
     <a class="btn btn-phoenix-secondary" href="{% url 'invoice_pdf_download' invoice.pk %}">Download PDF</a>
     <button type="button" class="btn btn-phoenix-secondary" onclick="window.print()">Print</button>
     {% if workspace_can_modify %}<a class="btn btn-phoenix-secondary" href="{{ whatsapp_share_url }}" target="_blank" rel="noopener">Share on WhatsApp</a>{% endif %}

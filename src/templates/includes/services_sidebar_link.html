@@ -1,0 +1,14 @@
+<div class="services-sidebar-controls">
+  <a class="nav-link label-1 services-sidebar-link{% if section == active_section %} active{% endif %}"
+     href="{% url navigation_route %}" aria-label="{{ navigation_label }}"
+     {% if request.resolver_match.url_name == navigation_route %}aria-current="page"{% endif %}
+     data-onboarding-target="{{ onboarding_target }}">
+    <span class="nav-link-icon" aria-hidden="true"><span data-feather="{{ navigation_icon }}"></span></span>
+    <span class="nav-link-text">{{ navigation_label }}</span>
+  </a>
+  <button type="button" class="btn services-sidebar-chevron" aria-label="{{ navigation_label }} submenu"
+          data-bs-toggle="collapse" data-bs-target="#{{ navigation_id }}"
+          aria-controls="{{ navigation_id }}" aria-expanded="false">
+    <span data-feather="chevron-down" aria-hidden="true"></span>
+  </button>
+</div>

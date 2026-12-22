@@ -65,6 +65,8 @@
     {% if current_business.vertical == 'LOGISTICS' %}
     <link href="{% static 'assets/css/logistics-mobile.css' %}" rel="stylesheet">
     <script src="{% static 'assets/js/logistics-mobile.js' %}" defer></script>
+    {% elif current_business.vertical == 'SERVICE' %}
+    <link href="{% static 'assets/css/services-sidebar.css' %}" rel="stylesheet">
     {% endif %}
     {% block page_assets %}{% endblock %}
   </head>
@@ -167,13 +169,17 @@
 
                             {% if module_access.invoicing and role_access.can_view_invoices %}
                                 <div class="nav-item-wrapper">
+                                    {% if current_business.vertical == 'SERVICE' %}
+                                        {% include 'includes/services_sidebar_link.html' with navigation_label='Invoices' navigation_route='invoice_list' navigation_icon='dollar-sign' navigation_id='nv-billing' onboarding_target='invoices' section=request.resolver_match.url_name|slice:':8' active_section='invoice_' %}
+                                    {% else %}
                                     <a class="nav-link dropdown-indicator label-1" href="#nv-billing" role="button" data-bs-toggle="collapse" aria-expanded="false" aria-controls="nv-billing" data-onboarding-target="invoices">
                                         <div class="d-flex align-items-center">
                                             <div class="dropdown-indicator-icon-wrapper"><span class="fas fa-caret-right dropdown-indicator-icon"></span></div>
                                             <span class="nav-link-icon"><span data-feather="dollar-sign"></span></span><span class="nav-link-text">Invoices</span>
                                         </div>
                                     </a>
-                                    <div class="parent-wrapper label-1">
+                                    {% endif %}
+                                    <div class="{% if current_business.vertical == 'SERVICE' %}services-sidebar-menu{% else %}parent-wrapper label-1{% endif %}">
                                         <ul class="nav collapse parent" data-bs-parent="#navbarVerticalCollapse" id="nv-billing">
                                             <li class="collapsed-nav-item-title d-none"></li>
                                             <li class="nav-item">
@@ -206,13 +212,17 @@
 
                             <!-- client navigation -->
                             <div class="nav-item-wrapper">
+                                {% if current_business.vertical == 'SERVICE' %}
+                                    {% include 'includes/services_sidebar_link.html' with navigation_label='Clients' navigation_route='staff_client_list' navigation_icon='user' navigation_id='nv-client' onboarding_target='clients' section=request.resolver_match.url_name|slice:':13' active_section='staff_client_' %}
+                                {% else %}
                                 <a class="nav-link dropdown-indicator label-1" href="#nv-client" role="button" data-bs-toggle="collapse" aria-expanded="false" aria-controls="nv-client" data-onboarding-target="clients">
                                     <div class="d-flex align-items-center">
                                         <div class="dropdown-indicator-icon-wrapper"><span class="fas fa-caret-right dropdown-indicator-icon"></span></div>
                                         <span class="nav-link-icon"><span data-feather="user"></span></span><span class="nav-link-text">Clients</span>
                                     </div>
                                 </a>
-                                <div class="parent-wrapper label-1">
+                                {% endif %}
+                                <div class="{% if current_business.vertical == 'SERVICE' %}services-sidebar-menu{% else %}parent-wrapper label-1{% endif %}">
 	                                    <ul class="nav collapse parent" data-bs-parent="#navbarVerticalCollapse" id="nv-client">
 	                                        <li class="collapsed-nav-item-title d-none"></li>
 	                                        <li class="nav-item">

@@ -10,9 +10,10 @@ from django.core.paginator import Paginator
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Exists, F, OuterRef, Q
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from apps.appointments.models import Appointment
@@ -38,9 +39,10 @@ from apps.logistics.financial_access import (
 )
 from apps.notifications.emails import send_invoice_email
 
+from .forms import InvoiceDateFilterForm
 from .models import Invoice, InvoiceCancellationCredit, InvoiceLine, InvoicePayment
 from .payment_services import _invoice_settlement
-from .pdf import invoice_pdf_filename, render_invoice_pdf
+from .pdf import invoice_pdf_filename, render_invoice_pdf, render_invoice_pdf_html
 from .presentation import present_invoice
 from .services import (
     change_invoice_status,
@@ -850,6 +852,28 @@ def invoice_pdf_download(request: HttpRequest, invoice_id: int) -> HttpResponse:
 
 
 @business_role_required(
+    *BILLING_VIEW_ROLES,
+    redirect_url_name="agent_dashboard",
+    permission_message="You do not have permission to view invoices.",
+    raise_exception=False,
+)
+@business_module_required("invoicing", access="read")
+@require_http_methods(["GET"])
+@never_cache
+def invoice_preview(request: HttpRequest, invoice_id: int) -> HttpResponse:
+    current_business = request.current_business
+    if current_business.vertical != Business.Vertical.SERVICE:
+        raise Http404
+    invoice = get_object_or_404(
+        _invoice_queryset_for_business(current_business, request.user).prefetch_related("lines"),
+        pk=invoice_id,
+    )
+    return HttpResponse(
+        render_invoice_pdf_html(invoice, current_business=current_business, actor=request.user)
+    )
+
+
+@business_role_required(
     *BILLING_MANAGE_ROLES,
     redirect_url_name="invoice_list",
     permission_message="You do not have permission to manage invoices.",
@@ -940,6 +964,9 @@ def invoice_list(request: HttpRequest) -> HttpResponse:
     services = current_business.vertical == Business.Vertical.SERVICE
     ordering = ("-created_at", "-pk") if services else ("-created_at",)
     invoices = _invoice_queryset_for_business(current_business, request.user).order_by(*ordering)
+    if services:
+        date_filter = InvoiceDateFilterForm(request.GET, business=current_business)
+        invoices = date_filter.filter_invoices(invoices)
 
     # Preserve existing status links while presenting lifecycle independently.
     status_filter = request.GET.get("status")
@@ -1017,11 +1044,16 @@ def invoice_list(request: HttpRequest) -> HttpResponse:
         rows = [(invoice, present_invoice(invoice)) for invoice in page]
         page_parameters = request.GET.copy()
         page_parameters.pop("page", None)
+        date_reset_parameters = page_parameters.copy()
+        for field in date_filter.fields:
+            date_reset_parameters.pop(field, None)
         context.update(
             invoices=page.object_list,
             invoice_rows=rows,
             invoice_page=page,
             invoice_page_query=page_parameters.urlencode(),
+            invoice_date_filter=date_filter,
+            invoice_date_reset_query=date_reset_parameters.urlencode(),
             can_view_invoice_client=can_view_module(current_business, "crm"),
         )
         if not use_payment_projection:
