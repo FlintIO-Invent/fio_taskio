@@ -12,6 +12,7 @@ from .views import (
     invoice_email_send,
     invoice_list,
     invoice_pdf_download,
+    invoice_preview,
     invoice_quick_create_client,
 )
 
@@ -43,6 +44,7 @@ urlpatterns = [
     ),
     path("<int:invoice_id>/", invoice_detail, name="invoice_detail"),
     path("<int:invoice_id>/pdf/", invoice_pdf_download, name="invoice_pdf_download"),
+    path("<int:invoice_id>/preview/", invoice_preview, name="invoice_preview"),
     path("<int:invoice_id>/email/", invoice_email_send, name="invoice_email_send"),
     path("<int:invoice_id>/edit/", invoice_edit, name="invoice_edit"),
     path("<int:invoice_id>/delete/", invoice_delete, name="invoice_delete"),
