@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Exists, F, OuterRef, Q
@@ -24,6 +25,7 @@ from apps.businesses.utils import (
     business_limit_reached,
     business_module_required,
     business_role_required,
+    can_view_module,
     get_business_limit_reached_message,
 )
 from apps.crm.forms import QuickClientForm
@@ -336,9 +338,11 @@ def _clean_line_rows(
     business: Business,
     line_label: str,
     existing_lines_by_id: dict[str, InvoiceLine] | None = None,
+    invoice_currency: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     cleaned_rows: list[dict[str, Any]] = []
     errors: list[str] = []
+    is_logistics = business.vertical == Business.Vertical.LOGISTICS
 
     for index, row in enumerate(rows, start=1):
         service_id = str(row.get("service_id", "")).strip()
@@ -379,28 +383,46 @@ def _clean_line_rows(
             if existing_lines_by_id is not None and "line_id" in row:
                 existing_line = existing_lines_by_id.get(str(row["line_id"]))
 
-            if existing_line is not None and existing_line.service_id == service.pk:
-                if _should_refresh_existing_service_snapshot(
+            keep_snapshot = (
+                existing_line is not None
+                and existing_line.service_id == service.pk
+                and not _should_refresh_existing_service_snapshot(
                     existing_line=existing_line,
                     service=service,
                     posted_description=description,
                     posted_unit_price=unit_price,
-                ):
-                    description_value = _service_snapshot_description(service)
-                    unit_price_value = _service_snapshot_unit_price(
-                        service,
-                        posted_unit_price=unit_price,
-                    )
-                else:
-                    description_value = existing_line.description
-                    unit_price_value = existing_line.unit_price
+                )
+            )
+            if keep_snapshot:
+                description_value = existing_line.description
+                unit_price_value = existing_line.unit_price
             else:
+                if is_logistics and service.original_currency not in (
+                    None,
+                    invoice_currency or business.currency,
+                ):
+                    errors.append(
+                        f"{line_label} {index}: the saved service currency differs "
+                        "from the invoice currency."
+                    )
+                    continue
                 description_value = _service_snapshot_description(service)
                 unit_price_value = _service_snapshot_unit_price(
                     service,
                     posted_unit_price=unit_price,
                 )
         else:
+            if (
+                save_as_service
+                and is_logistics
+                and invoice_currency
+                and invoice_currency != business.currency
+            ):
+                errors.append(
+                    f"{line_label} {index}: only amounts in the business currency can be "
+                    "saved to the catalogue."
+                )
+                continue
             if save_as_service and not description:
                 errors.append(f"{line_label} {index}: enter a description to save as a service.")
                 continue
@@ -536,6 +558,9 @@ def _invoice_create_response(
     source_appointment: Appointment | None = None,
 ) -> HttpResponse:
     current_business = request.current_business
+    if request.method == "POST" and current_business.vertical == Business.Vertical.LOGISTICS:
+        # The financial write decorator already holds this row lock.
+        current_business = Business.objects.get(pk=current_business.pk)
     if business_limit_reached(current_business, "invoices_per_month"):
         messages.error(
             request,
@@ -674,7 +699,9 @@ def invoice_quick_create_client(request: HttpRequest) -> JsonResponse:
             status=400,
         )
 
-    form = QuickClientForm(request.POST)
+    form = QuickClientForm(
+        request.POST, minimal_details=current_business.vertical == Business.Vertical.SERVICE
+    )
     if not form.is_valid():
         return JsonResponse(
             {
@@ -694,7 +721,7 @@ def invoice_quick_create_client(request: HttpRequest) -> JsonResponse:
         {
             "client": {
                 "id": client.pk,
-                "label": str(client),
+                "label": form.client_label,
             }
         },
         status=201,
@@ -783,6 +810,8 @@ def invoice_detail(request: HttpRequest, invoice_id: int) -> HttpResponse:
         **_operational_invoice_links(request, invoice),
         **invoice_ui_permissions(business=current_business, actor=request.user, invoice=invoice),
     }
+    if current_business.vertical == Business.Vertical.SERVICE:
+        context["can_view_invoice_client"] = can_view_module(current_business, "crm")
     from .payment_views import payment_context
 
     context.update(payment_context(business=current_business, actor=request.user, invoice=invoice))
@@ -908,9 +937,9 @@ def invoice_list(request: HttpRequest) -> HttpResponse:
         Rendered invoice list page.
     """
     current_business = request.current_business
-    invoices = _invoice_queryset_for_business(current_business, request.user).order_by(
-        "-created_at"
-    )
+    services = current_business.vertical == Business.Vertical.SERVICE
+    ordering = ("-created_at", "-pk") if services else ("-created_at",)
+    invoices = _invoice_queryset_for_business(current_business, request.user).order_by(*ordering)
 
     # Preserve existing status links while presenting lifecycle independently.
     status_filter = request.GET.get("status")
@@ -921,26 +950,27 @@ def invoice_list(request: HttpRequest) -> HttpResponse:
         invoices = invoices.filter(status__in=(Invoice.Status.SENT, Invoice.Status.PAID))
     elif lifecycle_filter in ("DRAFT", "CANCELLED"):
         invoices = invoices.filter(status=lifecycle_filter)
-    presentations = [(invoice, present_invoice(invoice)) for invoice in invoices]
-    review_invoices = [invoice for invoice, financial in presentations if financial.review_required]
-    if status_filter in ("OUTSTANDING", "UNPAID", "PARTIAL", "PAID", "REVIEW"):
-        matching_ids = [
-            invoice.pk
-            for invoice, financial in presentations
-            if (
-                financial.collectible
-                if status_filter == "OUTSTANDING"
-                else (
-                    financial.verified_paid
-                    if status_filter == "PAID"
-                    else (
-                        financial.review_required
-                        if status_filter == "REVIEW"
-                        else financial.collectible and financial.payment_status == status_filter
-                    )
+    use_payment_projection = status_filter in ("OUTSTANDING", "UNPAID", "PARTIAL", "PAID", "REVIEW")
+    review_invoices = []
+    matching_ids = []
+    page_size = 20
+    if use_payment_projection or not services:
+        # These filters require the existing validated ledger projection for membership.
+        candidates = invoices.iterator(chunk_size=200) if services else invoices
+        for invoice in candidates:
+            financial = present_invoice(invoice)
+            if financial.review_required and (not services or len(review_invoices) < page_size):
+                review_invoices.append(invoice)
+            if use_payment_projection and (
+                (status_filter == "REVIEW" and financial.review_required)
+                or (status_filter == "PAID" and financial.verified_paid)
+                or (
+                    financial.collectible
+                    and status_filter in ("OUTSTANDING", financial.payment_status)
                 )
-            )
-        ]
+            ):
+                matching_ids.append(invoice.pk)
+    if use_payment_projection:
         invoices = invoices.filter(pk__in=matching_ids)
     elif status_filter == "REFUNDED":
         # Refunds are ledger entries, independent of the invoice lifecycle status.
@@ -982,6 +1012,22 @@ def invoice_list(request: HttpRequest) -> HttpResponse:
         "current_lifecycle": lifecycle_filter,
         "review_invoices": review_invoices if status_filter != "REVIEW" else [],
     }
+    if services:
+        page = Paginator(invoices, page_size).get_page(request.GET.get("page"))
+        rows = [(invoice, present_invoice(invoice)) for invoice in page]
+        page_parameters = request.GET.copy()
+        page_parameters.pop("page", None)
+        context.update(
+            invoices=page.object_list,
+            invoice_rows=rows,
+            invoice_page=page,
+            invoice_page_query=page_parameters.urlencode(),
+            can_view_invoice_client=can_view_module(current_business, "crm"),
+        )
+        if not use_payment_projection:
+            context["review_invoices"] = [
+                invoice for invoice, financial in rows if financial.review_required
+            ]
     return render(request, "billings/invoice_list.html", context)
 
 
@@ -1038,18 +1084,23 @@ def invoice_edit(request: HttpRequest, invoice_id: int) -> HttpResponse:
         existing_line_rows = _build_line_rows_from_post(request, include_line_ids=True)
         new_line_rows = _build_line_rows_from_post(request, field_prefix="new_")
         draft_notes = request.POST.get("notes", "").strip()
+        invoice_currency = (
+            invoice.currency_code if current_business.vertical == Business.Vertical.LOGISTICS else None
+        )
         cleaned_existing_rows, existing_errors = _clean_line_rows(
             rows=existing_line_rows,
             active_services_by_id=active_services_by_id,
             business=current_business,
             line_label="Saved line",
             existing_lines_by_id=existing_lines,
+            invoice_currency=invoice_currency,
         )
         cleaned_new_rows, new_errors = _clean_line_rows(
             rows=new_line_rows,
             active_services_by_id=active_services_by_id,
             business=current_business,
             line_label="New line",
+            invoice_currency=invoice_currency,
         )
 
         errors = [*existing_errors, *new_errors]

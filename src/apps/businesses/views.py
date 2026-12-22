@@ -3,7 +3,7 @@ import logging
 import stripe
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -368,6 +368,7 @@ def business_settings(request: HttpRequest) -> HttpResponse:
         if can_edit_business and business.vertical == Business.Vertical.LOGISTICS else None
     )
     transport_action_form = None
+    pricing = None
 
     if request.method == "POST":
         section = request.POST.get("section", "business")
@@ -386,18 +387,40 @@ def business_settings(request: HttpRequest) -> HttpResponse:
                 return redirect_for_unavailable_workspace_access(request)
             form = BusinessSettingsForm(request.POST, request.FILES, instance=business)
             if form.is_valid():
-                with transaction.atomic():
-                    Business.objects.select_for_update().get(pk=business.pk)
-                    form.save()
-                    if form.cleaned_data.get("remove_invoice_logo"):
-                        BusinessInvoiceLogo.objects.filter(business=business).delete()
-                    elif form.cleaned_data.get("invoice_logo") is not None:
-                        BusinessInvoiceLogo.objects.update_or_create(
-                            business=business,
-                            defaults={"png_data": form.cleaned_data["invoice_logo"]},
-                        )
-                messages.success(request, "Business settings updated.")
-                return redirect("business_settings")
+                try:
+                    with transaction.atomic():
+                        current = Business.objects.select_for_update().get(pk=business.pk)
+                        if current.vertical == Business.Vertical.LOGISTICS:
+                            from .currency_services import validate_business_currency_change
+
+                            validate_business_currency_change(
+                                current, form.cleaned_data["currency"]
+                            )
+                        form.save()
+                        if form.cleaned_data.get("remove_invoice_logo"):
+                            BusinessInvoiceLogo.objects.filter(business=business).delete()
+                        elif form.cleaned_data.get("invoice_logo") is not None:
+                            BusinessInvoiceLogo.objects.update_or_create(
+                                business=business,
+                                defaults={"png_data": form.cleaned_data["invoice_logo"]},
+                            )
+                except ValidationError as exc:
+                    form.add_error("currency", exc)
+                    business = current
+                else:
+                    messages.success(request, "Business settings updated.")
+                    return redirect("business_settings")
+        elif section == "logistics_currency":
+            if not can_edit_business or business.vertical != Business.Vertical.LOGISTICS:
+                raise PermissionDenied(
+                    "Currency settings require write access to a Logistics workspace."
+                )
+            from .currency_forms import pricing_settings
+
+            pricing = pricing_settings(business, request.user, membership, request.POST)
+            if pricing is None:
+                messages.success(request, "Currency settings updated.")
+                return redirect(f"{reverse('business_settings')}#pricing-currencies")
         elif section == "logistics_transport":
             if not manages_business:
                 raise PermissionDenied("Only owners and admins can update business settings.")
@@ -444,6 +467,11 @@ def business_settings(request: HttpRequest) -> HttpResponse:
     if can_edit_business and business.vertical == Business.Vertical.LOGISTICS:
         from apps.logistics.models import LogisticsProfile
 
+        from .currency_forms import pricing_settings
+
+        context["pricing"] = pricing or pricing_settings(
+            business, request.user, membership, rate_page=request.GET.get("rate_page")
+        )
         context["logistics_profile"] = LogisticsProfile.objects.filter(business=business).first()
         context["transport_names"] = [
             {

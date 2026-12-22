@@ -191,17 +191,18 @@ class CRMBusinessScopingTests(TestCase):
 
         self.assertEqual(form["client_status"].value(), Client.ClientStatus.ACTIVE)
 
-    def test_client_create_page_marks_required_fields_and_exposes_tab_errors(self):
+    def test_client_create_page_explains_identity_and_exposes_tab_errors(self):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("staff_client_create"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Required fields")
+        self.assertContains(response, "Enter a first name, last name, or company name.")
+        self.assertNotContains(response, "mm-sc-optional")
         self.assertContains(response, "data-client-form")
         self.assertContains(response, "data-clients-error-summary")
 
-    def test_client_create_missing_address_shows_error_summary(self):
+    def test_client_create_invalid_email_shows_error_summary_with_optional_address(self):
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -211,7 +212,7 @@ class CRMBusinessScopingTests(TestCase):
                 "first_name": "Missing",
                 "last_name": "Address",
                 "company_name": "Missing Address Co",
-                "email": "missing-address@example.com",
+                "email": "invalid-address",
                 "phone": "+1 721 555 0011",
                 "preferred_contact_method": Client.PreferredContactMethod.EMAIL,
                 "client_status": Client.ClientStatus.ACTIVE,
@@ -222,13 +223,14 @@ class CRMBusinessScopingTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Client was not saved. Please correct the following:")
-        self.assertContains(response, "This field is required.")
+        self.assertContains(response, "Enter a valid email address.")
         self.assertFormError(
             response.context["form"],
-            "street_address",
-            "This field is required.",
+            "email",
+            "Enter a valid email address.",
         )
-        self.assertFalse(Client.objects.filter(email="missing-address@example.com").exists())
+        self.assertNotIn("street_address", response.context["form"].errors)
+        self.assertFalse(Client.objects.filter(email="invalid-address").exists())
 
     def test_private_client_form_uses_dutch_address_style_and_accepts_city(self):
         self.business.country = "Netherlands"

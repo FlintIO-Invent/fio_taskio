@@ -1,0 +1,16 @@
+@font-face {
+  font-family: "Manrope";
+  src: url("../fonts/manrope/manrope-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+.logistics-service-currency-import {
+  font-family: "Manrope", var(--phoenix-body-font-family), sans-serif;
+}
+
+.logistics-service-currency-import .table-responsive:focus-visible {
+  outline: 2px solid var(--phoenix-primary);
+  outline-offset: -2px;
+}

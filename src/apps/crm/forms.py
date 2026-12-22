@@ -285,7 +285,40 @@ class CRMAddressStyleMixin:
         )
 
 
-class PrivateClientForm(CRMAddressStyleMixin, forms.ModelForm):
+class MinimalClientDetailsMixin:
+    identity_fields = ("first_name", "last_name", "company_name")
+    defaulted_creation_fields = ()
+
+    def __init__(self, *args, minimal_details=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.minimal_details = minimal_details
+        if minimal_details:
+            for name in (*self.identity_fields, "email", "phone", "street_address"):
+                self.fields[name].required = False
+            if self.instance._state.adding:
+                for name in self.defaulted_creation_fields:
+                    self.fields[name].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.minimal_details:
+            if not any(cleaned.get(name) for name in self.identity_fields):
+                self.add_error(None, "Enter a first name, last name, or company name.")
+            if self.instance._state.adding:
+                for name in self.defaulted_creation_fields:
+                    if name in cleaned and not cleaned[name]:
+                        cleaned[name] = self.instance._meta.get_field(name).get_default()
+        return cleaned
+
+
+class PrivateClientForm(CRMAddressStyleMixin, MinimalClientDetailsMixin, forms.ModelForm):
+    defaulted_creation_fields = (
+        "client_type",
+        "preferred_contact_method",
+        "client_status",
+        "priority",
+    )
+
     def __init__(self, *args, business=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.address_style_data = _public_booking_address_style_data()
@@ -491,8 +524,15 @@ class PrivateClientForm(CRMAddressStyleMixin, forms.ModelForm):
         }
 
 
-class QuickClientForm(forms.ModelForm):
+class QuickClientForm(MinimalClientDetailsMixin, forms.ModelForm):
     """Collect the client details required while drafting another record."""
+
+    @property
+    def client_label(self):
+        client = self.instance
+        if self.minimal_details and not (client.first_name or client.last_name):
+            return client.company_name
+        return str(client)
 
     class Meta:
         model = Client
@@ -1425,9 +1465,87 @@ class BusinessServiceForm(forms.ModelForm):
                     name=new_category_name,
                     is_active=True,
                 )
-            instance.save()
+            self._save_service(instance)
             self.save_m2m()
         return instance
+
+    def _save_service(self, instance):
+        instance.save()
+
+
+class CurrencyBusinessServiceForm(BusinessServiceForm):
+    original_currency = forms.ChoiceField(
+        label="Original currency", widget=forms.Select(attrs={"class": "form-select"})
+    )
+    confirm_currency_change = forms.BooleanField(
+        required=False,
+        label="I confirm the original denomination of this amount",
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+    currency_reason = forms.CharField(
+        required=False,
+        max_length=160,
+        label="Currency change reason or tariff reference",
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    price_revision = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, configuration, actor, **kwargs):
+        from apps.businesses.currency_services import active_currency_codes
+
+        super().__init__(*args, **kwargs)
+        self.actor = actor
+        self.saved_currency = self.instance.original_currency
+        self.saved_amount = self.instance.unit_price if self.instance.pk else None
+        codes = active_currency_codes(configuration)
+        self.fields["original_currency"].choices = [
+            ("", "Choose original currency"),
+            *((code, label) for code, label in Business.Currency.choices if code in codes),
+        ]
+        self.initial["original_currency"] = (
+            self.saved_currency if self.instance.pk else self.business.currency
+        )
+        self.initial["price_revision"] = (
+            self.instance.updated_at.isoformat() if self.instance.pk else ""
+        )
+        self.fields["unit_price"].label = "Original unit price"
+        self.fields[
+            "unit_price"
+        ].help_text = (
+            "Enter the amount in its original currency. Charge conversion happens at price review."
+        )
+
+    def clean(self):
+        data = super().clean()
+        code = data.get("original_currency")
+        if self.instance.pk and code and code != self.saved_currency:
+            if not data.get("confirm_currency_change"):
+                self.add_error("confirm_currency_change", "Confirm the original denomination.")
+            if not data.get("currency_reason"):
+                self.add_error(
+                    "currency_reason", "Enter the tariff or reason for the denomination."
+                )
+        return data
+
+    def _post_clean(self):
+        self.instance._validating_currency_pair = True
+        try:
+            super()._post_clean()
+        finally:
+            del self.instance._validating_currency_pair
+
+    def _save_service(self, instance):
+        from apps.businesses.currency_services import save_service_currency_pair
+
+        save_service_currency_pair(
+            business=self.business,
+            actor=self.actor,
+            service=instance,
+            code=self.cleaned_data["original_currency"],
+            revision=self.cleaned_data["price_revision"],
+            confirmed=self.cleaned_data["confirm_currency_change"],
+            reason=self.cleaned_data["currency_reason"],
+        )
 
 
 class BusinessServiceCSVImportForm(forms.Form):
@@ -1440,3 +1558,17 @@ class BusinessServiceCSVImportForm(forms.Form):
             }
         )
     )
+
+    def __init__(self, *args, currency_context=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if currency_context is not None:
+            self.fields["legacy_currency"] = forms.ChoiceField(
+                label="Original currency for new rows without a code",
+                required=False,
+                choices=[
+                    ("", "Require each new row to specify a currency"),
+                    *((code, code) for code in currency_context["active"]),
+                ],
+                widget=forms.Select(attrs={"class": "form-select"}),
+                help_text="Select a code only if you verified the original currency of every applicable row.",
+            )

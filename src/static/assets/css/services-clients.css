@@ -25,7 +25,7 @@ html[data-bs-theme="dark"] :is(.mm-services-clients,.mm-services-clients-inline)
 :is(.mm-services-clients,.mm-services-clients-inline) :is(.form-control,.form-select){background-color:var(--mm-sc-surface);border:1px solid var(--mm-sc-control);border-radius:8px;min-height:44px;max-width:100%;box-shadow:none;padding-block:8px;margin-bottom:0!important}
 :is(.mm-services-clients,.mm-services-clients-inline) textarea.form-control{min-height:112px;resize:vertical}.mm-services-clients .form-control::placeholder{color:var(--mm-sc-secondary);opacity:1}
 :is(.mm-services-clients,.mm-services-clients-inline) .form-label{font-size:14px;font-weight:650;line-height:20px;color:var(--mm-sc-text);text-transform:none;letter-spacing:normal;margin-bottom:8px}
-.mm-sc-optional{font-weight:400;color:var(--mm-sc-secondary)}.mm-services-clients .form-text{margin-top:8px;margin-bottom:0}.mm-services-clients [aria-invalid="true"]{border-color:var(--mm-sc-error)}
+.mm-services-clients .form-text{margin-top:8px;margin-bottom:0}.mm-services-clients [aria-invalid="true"]{border-color:var(--mm-sc-error)}
 .mm-services-clients .invalid-feedback,.mm-services-clients .text-danger{font-size:14px;line-height:20px;color:var(--mm-sc-error)!important}
 :is(.mm-services-clients,.mm-services-clients-inline) :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid var(--mm-sc-primary);outline-offset:3px;box-shadow:none}
 .mm-services-clients :is(a,button,input,select,textarea,summary,[tabindex]){scroll-margin-block:96px 24px}

@@ -65,6 +65,7 @@
   <div class="row mb-4 mb-xl-6 mb-xxl-4 gy-3 justify-content-between">
     <div class="col-auto">
       <h2 class="mb-0 text-body-emphasis">Invoice {{ invoice.invoice_number }}</h2>
+      {% if not invoice.snapshot_is_legacy %}<p class="text-body-secondary mb-0 mt-1">Saved invoice currency <strong>{{ invoice_presentation.currency }}</strong></p>{% endif %}
     </div>
     <div class="col-auto">
       <div class="d-flex flex-wrap gap-3 mobile-header-actions">

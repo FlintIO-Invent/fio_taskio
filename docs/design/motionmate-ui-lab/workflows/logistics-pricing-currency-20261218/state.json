@@ -1,0 +1,888 @@
+{
+  "schema_version": 2,
+  "task_id": "logistics-pricing-currency-20261218",
+  "vertical": "LOGISTICS",
+  "mode": "full",
+  "route": "/businesses/settings/",
+  "objective": "Audit and prototype Logistics currency setup, catalogue, parcel and shipment charge review, invoice grouping and financial summaries",
+  "current_phase": "gate_c",
+  "completed_phases": [
+    "audit",
+    "brief",
+    "integration",
+    "before",
+    "implementation",
+    "validation",
+    "comparison",
+    "report"
+  ],
+  "next_permitted_action": "Stop for explicit Gate C approval; preserve completed work.",
+  "design_version": "v1",
+  "design_artifacts": {
+    "docs/design/pricing-currency-engine/07-phase-1d-ui-audit.md": "3239be06f25785254f905c857b56a30f947f499bcea7622349582ada1898db89",
+    "docs/design/pricing-currency-engine/08-phase-1d-design-brief.md": "627c29396b5900c0b06e026e1fc3815d0d91c5615f0e56136d94ac115dc1de21",
+    "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/brief.md": "c86d334de28fdc9e735a325fb052e09d3e9191930c24cc65d3d4da6a354e894e",
+    "ui-lab/logistics-pricing-currency/README.md": "f7326652b5b69adcbf0d7ff3c23e61846f55ced6f0d53ab20e7f8b1d8b99a68f",
+    "ui-lab/logistics-pricing-currency/index.html": "ab7785e8a4b0115a8fc2dd8e38125742a5d1c3e3079d8fc76c14c46379af0683",
+    "ui-lab/logistics-pricing-currency/app.js": "8a836278af05dad298016117fc5adac856eaa3ec08030951cebfd1cda8e620de",
+    "ui-lab/logistics-pricing-currency/fixtures.js": "4d05f3af9ff503d1fa30388e1f8cffa4e9f0a3767fc82e83fdc1b73badee120d",
+    "ui-lab/logistics-pricing-currency/pricing.css": "0b6428dc20c2b4ebe963088e5ed26ffeb2b837617f67ea839102315536f33e01",
+    "ui-lab/previews.json": "ccdb41842bf57b43c356aada74bc6cfc76f184ddac5b37e5751a7960fc4ced30",
+    "ui-lab/logistics-pricing-currency/evidence/index.html": "b0a5618c66f4b0fe95bf8e00544615b36d0cf9614d6b43728bc2ee182401d552",
+    "ui-lab/logistics-pricing-currency/evidence/summary.json": "99a464e50d5171d1ac0b795277ecfc9029d6e1d3be15716c8a9829654026629e"
+  },
+  "manifest": [
+    {
+      "path": "src/apps/businesses/views.py",
+      "action": "modify",
+      "purpose": "Integrate Logistics-only currency settings actions and default guard",
+      "category": "implementation",
+      "vertical": "SHARED",
+      "shared": true,
+      "shared_impact": "Logistics/configuration gated; retain Services branches and financial documents.",
+      "shared_regression": "Services workspace settings, catalogue and billing tests plus Logistics single and multi-currency route checks under existing permissions.",
+      "regression_verticals": [
+        "SERVICE",
+        "LOGISTICS"
+      ],
+      "before_sha256": "028e736b9e4ec40b6b9cab7a666aa6010c90e2b1795c784bd41f9ec44055c0b8"
+    },
+    {
+      "path": "src/apps/businesses/currency_forms.py",
+      "action": "add",
+      "purpose": "Scoped currency setup and immutable rate history presentation",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": null
+    },
+    {
+      "path": "src/apps/businesses/currency_services.py",
+      "action": "modify",
+      "purpose": "Add guarded original tariff write and protect configured default",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "076caad6ac15bbcc99ca4807159fd1dde0301a75571367ab61778c8d89c16984"
+    },
+    {
+      "path": "src/templates/businesses/settings.html",
+      "action": "modify",
+      "purpose": "Insert Logistics-only pricing section",
+      "category": "implementation",
+      "vertical": "SHARED",
+      "shared": true,
+      "shared_impact": "Logistics/configuration gated; retain Services branches and financial documents.",
+      "shared_regression": "Services workspace settings, catalogue and billing tests plus Logistics single and multi-currency route checks under existing permissions.",
+      "regression_verticals": [
+        "SERVICE",
+        "LOGISTICS"
+      ],
+      "before_sha256": "1db070aec8c7341624614c48879bb6819b70471096752b7bbe3f1125eca2b694"
+    },
+    {
+      "path": "src/templates/businesses/includes/pricing_currency_settings.html",
+      "action": "add",
+      "purpose": "Render currency setup, publication and history",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": null
+    },
+    {
+      "path": "src/apps/logistics/location_forms.py",
+      "action": "modify",
+      "purpose": "Expose optional active operating currency",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "e8972464b94d65870bb94875a1a85622c72a1474ff2e7f687e7f2c9acd0a1391"
+    },
+    {
+      "path": "src/apps/logistics/location_views.py",
+      "action": "modify",
+      "purpose": "Show configured currency availability",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "34b5ba64e184cb32e8e237d1f06631197c445a6ec9655db72b91ee2634c4ae78"
+    },
+    {
+      "path": "src/templates/logistics/location_settings.html",
+      "action": "modify",
+      "purpose": "Present location currency and inheritance",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "336a9959d4e834a41bb91f37f07afb541da1920267c890008233a5b154875f00"
+    },
+    {
+      "path": "src/apps/crm/views.py",
+      "action": "modify",
+      "purpose": "Connect paired catalogue editor and optional estimates for enabled Logistics",
+      "category": "implementation",
+      "vertical": "SHARED",
+      "shared": true,
+      "shared_impact": "Logistics/configuration gated; retain Services branches and financial documents.",
+      "shared_regression": "Services workspace settings, catalogue and billing tests plus Logistics single and multi-currency route checks under existing permissions.",
+      "regression_verticals": [
+        "SERVICE",
+        "LOGISTICS"
+      ],
+      "before_sha256": "240f014d65dacf9d0247a92c918fbc0b21af744f7f661a4fe333e01cccc68160"
+    },
+    {
+      "path": "src/apps/crm/forms.py",
+      "action": "modify",
+      "purpose": "Define denomination-aware form while preserving original editor",
+      "category": "implementation",
+      "vertical": "SHARED",
+      "shared": true,
+      "shared_impact": "Logistics/configuration gated; retain Services branches and financial documents.",
+      "shared_regression": "Services workspace settings, catalogue and billing tests plus Logistics single and multi-currency route checks under existing permissions.",
+      "regression_verticals": [
+        "SERVICE",
+        "LOGISTICS"
+      ],
+      "before_sha256": "59a9d64cef4e4eea36e463413fdffc06d5f426d341efe043df77addcd45313da"
+    },
+    {
+      "path": "src/apps/crm/models.py",
+      "action": "modify",
+      "purpose": "Allow a scoped paired write while retaining legacy model protection",
+      "category": "implementation",
+      "vertical": "SHARED",
+      "shared": true,
+      "shared_impact": "Logistics/configuration gated; retain Services branches and financial documents.",
+      "shared_regression": "Services workspace settings, catalogue and billing tests plus Logistics single and multi-currency route checks under existing permissions.",
+      "regression_verticals": [
+        "SERVICE",
+        "LOGISTICS"
+      ],
+      "before_sha256": "a2c888626287734d29f0135a03b3dfb8eaee59bb6ca3cf41b9c6dbccc166efcd"
+    },
+    {
+      "path": "src/templates/crm/settings/business_service_list.html",
+      "action": "modify",
+      "purpose": "Present original tariffs and opt-in estimates in Logistics",
+      "category": "implementation",
+      "vertical": "SHARED",
+      "shared": true,
+      "shared_impact": "Logistics/configuration gated; retain Services branches and financial documents.",
+      "shared_regression": "Services workspace settings, catalogue and billing tests plus Logistics single and multi-currency route checks under existing permissions.",
+      "regression_verticals": [
+        "SERVICE",
+        "LOGISTICS"
+      ],
+      "before_sha256": "7fdd23db182e05daa9c8876bad85d386f2afe7d4ae579af3797d891fe4b5ece2"
+    },
+    {
+      "path": "src/templates/crm/settings/business_service_form.html",
+      "action": "modify",
+      "purpose": "Show original monetary pair and explicit confirmation for Logistics",
+      "category": "implementation",
+      "vertical": "SHARED",
+      "shared": true,
+      "shared_impact": "Logistics/configuration gated; retain Services branches and financial documents.",
+      "shared_regression": "Services workspace settings, catalogue and billing tests plus Logistics single and multi-currency route checks under existing permissions.",
+      "regression_verticals": [
+        "SERVICE",
+        "LOGISTICS"
+      ],
+      "before_sha256": "d652a9b63ac340db0741b823e98f68d7ef409cac62693efe67e7e1caefa0ba23"
+    },
+    {
+      "path": "src/apps/logistics/billing_forms.py",
+      "action": "modify",
+      "purpose": "Enable authoritative review inputs and saved currency invoice choices",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "fe33c38eababa4e68a73d8185d5d4776b17f396f1e835a1f0df112335f44b790"
+    },
+    {
+      "path": "src/apps/logistics/billing_views.py",
+      "action": "modify",
+      "purpose": "Render existing parcel and shipment review and confirmation over actual POST",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "3d1f542b721540aa0f888d640c1fc5bd6f937ae4a98a46c9d048163b3ab4e957"
+    },
+    {
+      "path": "src/templates/logistics/billing_form.html",
+      "action": "modify",
+      "purpose": "Render server-reviewed values and safe single draft guidance",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "4babe807d125219dc38d0bd7cdd966febf8a395f91cc4dcd4a00476a884712cd"
+    },
+    {
+      "path": "src/templates/logistics/includes/charge_price_review.html",
+      "action": "add",
+      "purpose": "Share the charge review presentation across routes",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": null
+    },
+    {
+      "path": "src/templates/logistics/parcel_registration.html",
+      "action": "modify",
+      "purpose": "Clarify Logistics charge action in the registration flow",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "74ebf9f28959db4a19ce32200c1ec7efe67eec1764636f1ced814d4c0bb9600b"
+    },
+    {
+      "path": "src/templates/logistics/includes/billing.html",
+      "action": "modify",
+      "purpose": "Clarify charge and draft actions on parcel and shipment records",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "da432f5759145dfddd09bb921d12e0a0b828651f23b7beda43debde58be46462"
+    },
+    {
+      "path": "src/templates/billings/invoice_detail.html",
+      "action": "modify",
+      "purpose": "Make saved Logistics invoice currency visible",
+      "category": "implementation",
+      "vertical": "SHARED",
+      "shared": true,
+      "shared_impact": "Logistics/configuration gated; retain Services branches and financial documents.",
+      "shared_regression": "Services workspace settings, catalogue and billing tests plus Logistics single and multi-currency route checks under existing permissions.",
+      "regression_verticals": [
+        "SERVICE",
+        "LOGISTICS"
+      ],
+      "before_sha256": "b8e2fa9f4a881f0e7df31fe84c2ae2efa43d2afd993eb66c50395c1ad73f6a35"
+    },
+    {
+      "path": "src/templates/billings/payment_form.html",
+      "action": "modify",
+      "purpose": "Expose saved Logistics receipt currency near form input",
+      "category": "implementation",
+      "vertical": "SHARED",
+      "shared": true,
+      "shared_impact": "Logistics/configuration gated; retain Services branches and financial documents.",
+      "shared_regression": "Services workspace settings, catalogue and billing tests plus Logistics single and multi-currency route checks under existing permissions.",
+      "regression_verticals": [
+        "SERVICE",
+        "LOGISTICS"
+      ],
+      "before_sha256": "59d7963994ee6ae089efafb272ff13daa081bdb3c657be95fd0f4d83217989d1"
+    },
+    {
+      "path": "src/templates/logistics/cancellation_settlement.html",
+      "action": "modify",
+      "purpose": "Expose saved cancellation currency and review safeguard",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "3c7c2a5332943cec94b95d5b033bd94222ac739038f47f9b58642d3f8050b183"
+    },
+    {
+      "path": "src/apps/logistics/dashboard.py",
+      "action": "modify",
+      "purpose": "Expose enhanced-mode context to the existing scoped finance buckets",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "ac82b313f62074a3c5020c9e7f6cd80697b9c4b5cfaa72e405c7f04086b427f1"
+    },
+    {
+      "path": "src/templates/logistics/includes/dashboard_snapshot.html",
+      "action": "modify",
+      "purpose": "Render group-separated finances for opted-in Logistics",
+      "category": "implementation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "aac0f05366bff2355b5f8add9a4e38eb519d70b91f363c96ce257a3e1f0d1224"
+    },
+    {
+      "path": "src/apps/logistics/test_pricing_currency_integration.py",
+      "action": "add",
+      "purpose": "Cover authenticated integration and monetary guard regressions",
+      "category": "tests",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": null
+    },
+    {
+      "path": "docs/design/pricing-currency-engine/03-implementation-roadmap.md",
+      "action": "modify",
+      "purpose": "Document authorized Phase 1D integration and verification",
+      "category": "documentation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": "120a7a45e3d27dba3944bd7f53daccec531941bcc53cefe078586fa953378500"
+    },
+    {
+      "path": "docs/design/pricing-currency-engine/09-phase-1d-integration.md",
+      "action": "add",
+      "purpose": "Document authorized Phase 1D integration and verification",
+      "category": "documentation",
+      "vertical": "LOGISTICS",
+      "shared": false,
+      "before_sha256": null
+    },
+    {
+      "path": "src/apps/businesses/test_services_settings_ui.py",
+      "action": "modify",
+      "purpose": "Keep the existing Settings fallback comparison around the approved Logistics currency section",
+      "category": "tests",
+      "shared": true,
+      "vertical": "SHARED",
+      "shared_impact": "Allow only Pricing & Currencies link and section in the Logistics comparison.",
+      "shared_regression": "Guarded Services settings, old/new Logistics HTML outside the new section.",
+      "regression_verticals": [
+        "SERVICE",
+        "LOGISTICS"
+      ],
+      "before_sha256": "5177f08ed1b71efb64dd9fb5d9c7e205fcec7c072eaaf463ef0ba5b38f6810a2"
+    }
+  ],
+  "approvals": {
+    "design": {
+      "source": "Phase 1D Gate C authorization",
+      "quote": "Phase 1D Gates A and B are accepted as the design basis.",
+      "scope": "Phase 1D Logistics design basis and approved financial decisions",
+      "design_version": "v1",
+      "design_sha256": "9aa0ddf3c99994ecb5a206bbc4e7960221a42775495112b4786c72493a116b08"
+    },
+    "implementation": {
+      "source": "Phase 1D Gate C authorization",
+      "quote": "Proceed with Gate C application integration, following the approved prototype and implementation proposal.",
+      "scope": "Approved Logistics application journeys, documentation and disposable synthetic Django/PostgreSQL validation",
+      "design_version": "v1",
+      "manifest_sha256": "46d846164302351ec4fd5921e9b0ca93428208dda7e69be9cd938f1ba9cc0cf2"
+    },
+    "acceptance": null
+  },
+  "baseline": {
+    "branch": "experiment/motionmate-ui-redesign",
+    "head": "778bd2238950d08d45ff0210a9e4fc3f3f72afd3",
+    "status": "M src/apps/billings/payment_services.py\n M src/apps/billings/views.py\n M src/apps/businesses/business_data_inventory.py\n M src/apps/businesses/models.py\n M src/apps/crm/models.py\n M src/apps/logistics/billing_forms.py\n M src/apps/logistics/billing_services.py\n M src/apps/logistics/billing_views.py\n M src/apps/logistics/financial_coverage.py\n M src/apps/logistics/location_operations.py\n M src/apps/logistics/location_services.py\n M src/apps/logistics/models.py\n M ui-lab/previews.json\n?? docs/design/pricing-currency-engine/01-architecture-audit.md\n?? docs/design/pricing-currency-engine/02-target-architecture.md\n?? docs/design/pricing-currency-engine/03-implementation-roadmap.md\n?? docs/design/pricing-currency-engine/04-fe-shipping-validation-plan.md\n?? docs/design/pricing-currency-engine/05-phase-1b-implementation.md\n?? docs/design/pricing-currency-engine/06-phase-1c-implementation.md\n?? docs/design/pricing-currency-engine/07-phase-1d-ui-audit.md\n?? docs/design/pricing-currency-engine/08-phase-1d-design-brief.md\n?? src/apps/businesses/currency.py\n?? src/apps/businesses/currency_services.py\n?? src/apps/businesses/migrations/0039_pricing_currency_foundation.py\n?? src/apps/crm/migrations/0019_pricing_currency_foundation.py\n?? src/apps/logistics/charge_pricing.py\n?? src/apps/logistics/migrations/0026_pricing_currency_foundation.py\n?? src/apps/logistics/migrations/0027_reviewed_charge_currency.py\n?? src/apps/logistics/test_currency_foundation.py\n?? src/apps/logistics/test_reviewed_charge_currency.py\n?? ui-lab/logistics-pricing-currency/README.md\n?? ui-lab/logistics-pricing-currency/app.js\n?? ui-lab/logistics-pricing-currency/evidence/catalogue-populated-1440-light.png\n?? ui-lab/logistics-pricing-currency/evidence/dashboard-populated-1440-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/grouping-mixed-1440-light.png\n?? ui-lab/logistics-pricing-currency/evidence/grouping-rounding-768-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/index.html\n?? ui-lab/logistics-pricing-currency/evidence/invoice-issued-390-light.png\n?? ui-lab/logistics-pricing-currency/evidence/locations-inherit-768-light.png\n?? ui-lab/logistics-pricing-currency/evidence/payment-record-390-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/rates-history-1440-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/refund-fee-review-768-light.png\n?? ui-lab/logistics-pricing-currency/evidence/registration-charges-390-light.png\n?? ui-lab/logistics-pricing-currency/evidence/review-manual-768-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/review-reviewed-1440-light.png\n?? ui-lab/logistics-pricing-currency/evidence/review-shipment-768-light.png\n?? ui-lab/logistics-pricing-currency/evidence/review-stale-390-dark-full.png\n?? ui-lab/logistics-pricing-currency/evidence/review-stale-390-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/service-verify-768-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/settings-on-1440-light.png\n?? ui-lab/logistics-pricing-currency/evidence/settings-single-390-light.png\n?? ui-lab/logistics-pricing-currency/evidence/summary.json\n?? ui-lab/logistics-pricing-currency/fixtures.js\n?? ui-lab/logistics-pricing-currency/index.html\n?? ui-lab/logistics-pricing-currency/pricing.css\n?? ui-lab/logistics-pricing-currency/validate.py"
+  },
+  "resource_authorizations": [
+    {
+      "environment_id": "before",
+      "source": "Phase 1D Gate C authorization",
+      "quote": "Complete real Django and PostgreSQL integration testing using disposable databases and synthetic data.",
+      "scope": "New owned clusters for matched synthetic BEFORE and AFTER Django snapshots and disposable regression databases."
+    },
+    {
+      "environment_id": "after",
+      "source": "Phase 1D Gate C authorization",
+      "quote": "Complete real Django and PostgreSQL integration testing using disposable databases and synthetic data.",
+      "scope": "New owned clusters for matched synthetic BEFORE and AFTER Django snapshots and disposable regression databases."
+    },
+    {
+      "environment_id": "services-regression",
+      "source": "Phase 1D Gate C authorization",
+      "quote": "Complete real Django and PostgreSQL integration testing using disposable databases and synthetic data.",
+      "scope": "Guarded Services settings, catalogue, bookings and document regressions on the independently verified synthetic PostgreSQL cluster."
+    }
+  ],
+  "environments": [
+    {
+      "id": "before",
+      "engine": "postgresql",
+      "disposable": true,
+      "ownership_verified": true,
+      "settings": "phase1d_settings with an empty inherited environment",
+      "database": "mm_phase1d_before",
+      "cluster_directory": "/tmp/motionmate-phase1d-integration.zDNok39a/before/pgdata",
+      "system_identifier": "7721148115902433207",
+      "port": "55541",
+      "process": "postgres PID 47037",
+      "identity_evidence": "Verified SQL current_user, data_directory and pg_control_system over the private Unix socket."
+    },
+    {
+      "id": "after",
+      "engine": "postgresql",
+      "disposable": true,
+      "ownership_verified": true,
+      "settings": "phase1d_settings with an empty inherited environment",
+      "database": "mm_phase1d_after",
+      "cluster_directory": "/tmp/motionmate-phase1d-integration.zDNok39a/after/pgdata",
+      "system_identifier": "7721148127194818517",
+      "port": "55542",
+      "process": "postgres PID 47080",
+      "identity_evidence": "Verified SQL current_user, data_directory and pg_control_system over the private Unix socket."
+    },
+    {
+      "id": "services-regression",
+      "engine": "postgresql",
+      "disposable": true,
+      "ownership_verified": true,
+      "settings": "taskio.services_test_settings",
+      "database": "test_services_rollout",
+      "cluster_directory": "/tmp/motionmate-phase1d-integration.zDNok39a/services/pgdata",
+      "system_identifier": "7721153356720475800",
+      "port": "55543",
+      "process": "postgres PID 48799",
+      "identity_evidence": "Guarded Services tests checked the loopback role, state marker, actual data directory and SQL system identifier."
+    }
+  ],
+  "deferred_decisions": [],
+  "known_issues": [],
+  "validation": [
+    {
+      "check": "Logistics PostgreSQL focused, single-currency and saved monetary contracts",
+      "status": "pass",
+      "vertical": "LOGISTICS",
+      "evidence": "/tmp/motionmate-phase1d-integration.zDNok39a/after/focused-final.log"
+    },
+    {
+      "check": "Services Settings, catalogue, bookings and frozen document behavior",
+      "status": "pass",
+      "vertical": "SERVICE",
+      "evidence": "/tmp/motionmate-phase1d-integration.zDNok39a/services/regressions-final.log and /tmp/motionmate-phase1d-integration.zDNok39a/services/frozen-pdf.log"
+    },
+    {
+      "check": "Broader application suites",
+      "status": "fail",
+      "evidence": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/validation.md",
+      "limitation": "421 of 438 cases passed across initial and isolated runs. The 17 final failures were reproduced on the frozen Phase 1C source."
+    },
+    {
+      "check": "Real Chromium responsive and keyboard journeys",
+      "status": "pass",
+      "evidence": "/tmp/motionmate-phase1d-integration.zDNok39a/after/final-captures/results.json and /tmp/motionmate-phase1d-integration.zDNok39a/after/final-captures/interaction.txt"
+    },
+    {
+      "check": "Authenticated saved-currency PDF and receipt rendering",
+      "status": "pass",
+      "evidence": "/tmp/motionmate-phase1d-integration.zDNok39a/documents.log"
+    },
+    {
+      "check": "Axe WCAG 2.0 and 2.1 comparison",
+      "status": "fail",
+      "evidence": "/tmp/motionmate-phase1d-integration.zDNok39a/after/final-captures/axe.json",
+      "limitation": "39 inherited violating node occurrences after the integration versus 46 before. Manual review remains for incomplete results and screen-reader behavior."
+    },
+    {
+      "check": "Django system, migration drift, scoped source and Ruff checks",
+      "status": "pass",
+      "evidence": "docs/design/pricing-currency-engine/09-phase-1d-integration.md"
+    }
+  ],
+  "evidence": {
+    "audit": [
+      {
+        "kind": "source_audit",
+        "reference": "docs/design/pricing-currency-engine/07-phase-1d-ui-audit.md",
+        "summary": "Mapped existing Logistics and shared Django routes, forms, templates and financial authorities."
+      }
+    ],
+    "brief": [
+      {
+        "kind": "design_brief",
+        "reference": "docs/design/pricing-currency-engine/08-phase-1d-design-brief.md",
+        "summary": "Proposed screen compositions, review and grouping states, scope and acceptance."
+      },
+      {
+        "kind": "synthetic_prototype",
+        "reference": "http://127.0.0.1:8767/logistics-pricing-currency/",
+        "summary": "Connected isolated prototype using fixed synthetic responses across 12 screens."
+      },
+      {
+        "kind": "synthetic_browser",
+        "reference": "ui-lab/logistics-pricing-currency/evidence/summary.json",
+        "summary": "222 responsive checks, 120 focused rechecks, a final confirmation journey pass and 18 captures."
+      },
+      {
+        "kind": "gate_c_scope_proposal",
+        "reference": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/integration.md",
+        "summary": "Proposed paths and outstanding dependencies for owner review before manifest approval."
+      }
+    ],
+    "integration": [
+      {
+        "kind": "integration_plan",
+        "reference": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/integration.md",
+        "summary": "Gate C authorization, closed Logistics implementation manifest and separate disposable isolation."
+      }
+    ],
+    "before": [
+      {
+        "kind": "django_before",
+        "reference": "/tmp/motionmate-phase1d-integration.zDNok39a/before/captures/results.json",
+        "summary": "Frozen uncommitted source and authenticated actual Phoenix screens against verified private PostgreSQL."
+      }
+    ],
+    "implementation": [
+      {
+        "kind": "implemented_routes",
+        "reference": "docs/design/pricing-currency-engine/09-phase-1d-integration.md",
+        "summary": "Bound the Logistics forms, paired catalogue writes and existing signed review, invoice and settlement authorities."
+      }
+    ],
+    "validation": [
+      {
+        "kind": "postgresql_browser_documents",
+        "reference": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/validation.md",
+        "summary": "51 focused checks passed. 421 of 438 broader cases passed across retries, with 17 starting-tree failures. 34 guarded Services and PDF checks passed across runs."
+      }
+    ],
+    "comparison": [
+      {
+        "kind": "real_django_before_after",
+        "reference": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/README.md",
+        "summary": "38 BEFORE and 71 AFTER authenticated browser loads, paired axe and native keyboard stale-price reconfirmation."
+      }
+    ],
+    "report": [
+      {
+        "kind": "owner_review",
+        "reference": "docs/design/pricing-currency-engine/09-phase-1d-integration.md",
+        "summary": "Verified application integration, interactive comparison, limitations and proposed Phase 1E."
+      }
+    ]
+  },
+  "updated_at": "2026-12-21T20:50:24.769445+00:00",
+  "optional_prototype": {
+    "enabled": true,
+    "reason": "Explicit Phase 1D connected prototype and screenshot request.",
+    "authorization": {
+      "source": "User Phase 1D brief, sections 15 and 17–19",
+      "quote": "Create connected prototypes representing the following screen groups:",
+      "scope": "Synthetic Logistics prototypes, documentation and responsive captures only."
+    }
+  },
+  "artifact_inventory": [
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/catalogue-populated-1440-light.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/dashboard-populated-1440-dark.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/grouping-mixed-1440-light.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/grouping-rounding-768-dark.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/invoice-issued-390-light.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/locations-inherit-768-light.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/payment-record-390-dark.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/rates-history-1440-dark.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/refund-fee-review-768-light.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/registration-charges-390-light.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/review-manual-768-dark.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/review-reviewed-1440-light.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/review-shipment-768-light.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/review-stale-390-dark-full.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/review-stale-390-dark.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/service-verify-768-dark.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/settings-on-1440-light.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/evidence/settings-single-390-light.png",
+      "category": "documentation",
+      "purpose": "Representative responsive Chromium capture",
+      "ownership": "task"
+    },
+    {
+      "path": "ui-lab/logistics-pricing-currency/validate.py",
+      "category": "tests",
+      "purpose": "Reproducible Chromium prototype browser checks",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-catalogue-estimate-1440-light.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-dashboard-1440-dark.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-grouping-390-light.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-invoice-390-light.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-location-768-dark.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-parcel-charge-320-dark.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-parcel-charge-390-light.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-payment-390-dark.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-pricing-settings-1440-light.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-rate-history-1440-light.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-shipment-charge-768-dark.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/after-stale-refresh-390-dark.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/before-grouping-390-light.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/before-location-768-dark.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/before-parcel-charge-390-light.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/before-settings-1440-light.png",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    },
+    {
+      "path": "docs/design/motionmate-ui-lab/workflows/logistics-pricing-currency-20261218/gate-c-evidence/synthetic-invoice-eur.pdf",
+      "category": "documentation",
+      "purpose": "Actual authenticated Phase 1D Django review evidence",
+      "ownership": "task"
+    }
+  ],
+  "protected_workspace": {
+    "status": " M src/apps/billings/payment_services.py\n M src/apps/billings/views.py\n M src/apps/businesses/business_data_inventory.py\n M src/apps/businesses/models.py\n M src/apps/logistics/billing_services.py\n M src/apps/logistics/financial_coverage.py\n M src/apps/logistics/location_operations.py\n M src/apps/logistics/location_services.py\n M src/apps/logistics/models.py\n M ui-lab/previews.json\n?? docs/design/pricing-currency-engine/01-architecture-audit.md\n?? docs/design/pricing-currency-engine/02-target-architecture.md\n?? docs/design/pricing-currency-engine/04-fe-shipping-validation-plan.md\n?? docs/design/pricing-currency-engine/05-phase-1b-implementation.md\n?? docs/design/pricing-currency-engine/06-phase-1c-implementation.md\n?? docs/design/pricing-currency-engine/07-phase-1d-ui-audit.md\n?? docs/design/pricing-currency-engine/08-phase-1d-design-brief.md\n?? src/apps/businesses/currency.py\n?? src/apps/businesses/migrations/0039_pricing_currency_foundation.py\n?? src/apps/crm/migrations/0019_pricing_currency_foundation.py\n?? src/apps/logistics/charge_pricing.py\n?? src/apps/logistics/migrations/0026_pricing_currency_foundation.py\n?? src/apps/logistics/migrations/0027_reviewed_charge_currency.py\n?? src/apps/logistics/test_currency_foundation.py\n?? src/apps/logistics/test_reviewed_charge_currency.py\n?? ui-lab/logistics-pricing-currency/README.md\n?? ui-lab/logistics-pricing-currency/app.js\n?? ui-lab/logistics-pricing-currency/evidence/catalogue-populated-1440-light.png\n?? ui-lab/logistics-pricing-currency/evidence/dashboard-populated-1440-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/grouping-mixed-1440-light.png\n?? ui-lab/logistics-pricing-currency/evidence/grouping-rounding-768-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/index.html\n?? ui-lab/logistics-pricing-currency/evidence/invoice-issued-390-light.png\n?? ui-lab/logistics-pricing-currency/evidence/locations-inherit-768-light.png\n?? ui-lab/logistics-pricing-currency/evidence/payment-record-390-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/rates-history-1440-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/refund-fee-review-768-light.png\n?? ui-lab/logistics-pricing-currency/evidence/registration-charges-390-light.png\n?? ui-lab/logistics-pricing-currency/evidence/review-manual-768-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/review-reviewed-1440-light.png\n?? ui-lab/logistics-pricing-currency/evidence/review-shipment-768-light.png\n?? ui-lab/logistics-pricing-currency/evidence/review-stale-390-dark-full.png\n?? ui-lab/logistics-pricing-currency/evidence/review-stale-390-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/service-verify-768-dark.png\n?? ui-lab/logistics-pricing-currency/evidence/settings-on-1440-light.png\n?? ui-lab/logistics-pricing-currency/evidence/settings-single-390-light.png\n?? ui-lab/logistics-pricing-currency/evidence/summary.json\n?? ui-lab/logistics-pricing-currency/fixtures.js\n?? ui-lab/logistics-pricing-currency/index.html\n?? ui-lab/logistics-pricing-currency/pricing.css\n?? ui-lab/logistics-pricing-currency/validate.py\n",
+    "files": {
+      "docs/design/pricing-currency-engine/01-architecture-audit.md": "f4ab1cdee19a114f8010f66ae22ec1e22de46841f5bff1d5f1ec7651ccbdd994",
+      "docs/design/pricing-currency-engine/02-target-architecture.md": "6dbbe42737c89d4432830c29a4f02f068fe8684531346602281626e620bdf29e",
+      "docs/design/pricing-currency-engine/04-fe-shipping-validation-plan.md": "9122ee57da44a31556060c18c338e1744ce4eabc52b7887720e4373ac9ce05fd",
+      "docs/design/pricing-currency-engine/05-phase-1b-implementation.md": "b262a95caca02e0800eaa5addbcb9ed3c4095939f6b921ed4854c236e8a661eb",
+      "docs/design/pricing-currency-engine/06-phase-1c-implementation.md": "00c0d402fd20e33f618ecd989a21716c04cd91e4ec7270b60f725d7d1a794816",
+      "docs/design/pricing-currency-engine/07-phase-1d-ui-audit.md": "3239be06f25785254f905c857b56a30f947f499bcea7622349582ada1898db89",
+      "docs/design/pricing-currency-engine/08-phase-1d-design-brief.md": "627c29396b5900c0b06e026e1fc3815d0d91c5615f0e56136d94ac115dc1de21",
+      "src/apps/billings/payment_services.py": "8dd3d4d77eea757030eb02fc822c1c8d8057d24c868f988665dbab05964ef016",
+      "src/apps/billings/views.py": "581578804737873ef471a4f9cda0ff20f06f03c729cbb20a330bd75c833baf3d",
+      "src/apps/businesses/business_data_inventory.py": "d8cded6d825769df7cb2810d1ca85445b4fa5dca3495efbe8edc99cd495b221e",
+      "src/apps/businesses/currency.py": "4511eee344016dc8c2d4f3dcd33a38fed966d16b4c4230987d22d78fef50ac0c",
+      "src/apps/businesses/migrations/0039_pricing_currency_foundation.py": "aa94ad872f46757d50fd7772eb67ca4698001bafe508be523f6669c338831a01",
+      "src/apps/businesses/models.py": "1a9a6af40adaf052784f9beb25e1e5846ed66b858468dcd12087b76bda621ff7",
+      "src/apps/crm/migrations/0019_pricing_currency_foundation.py": "d48487df570ff04393cc2b2f20a780191c472a6933d0a712cae9eb909a4a5cb0",
+      "src/apps/logistics/billing_services.py": "df829d4b8a267cb6f5ef97129b2dc30e05b76dcba4d043fffa4a1dfd56b1b32a",
+      "src/apps/logistics/charge_pricing.py": "5c66f4a44e156865bf9df078f23e08f0a3bd1e3256ddcb05a1b761a5cb4a3933",
+      "src/apps/logistics/financial_coverage.py": "1215832f598a5c85919761d0e7a59fa2dd6505be85f40620fd492ad24b5973da",
+      "src/apps/logistics/location_operations.py": "b748713699510bb30f5aff4a55f7060e463a679d51963a9292e51d73563f3a6c",
+      "src/apps/logistics/location_services.py": "8ccc067372f6fb4cd699f99e7f7a457f32e5fb716d9224a385cc079577e71c97",
+      "src/apps/logistics/migrations/0026_pricing_currency_foundation.py": "7acf2a04ed2c6d65566cf74f6707c8e3cba37ef653be4d26756b97f058ed4db8",
+      "src/apps/logistics/migrations/0027_reviewed_charge_currency.py": "2aac30444c7a44b0c0d8c15928ceb25fb2e985b41052a2fef10c2bc33e212ada",
+      "src/apps/logistics/models.py": "a3099f7e2bef6729e2742701dfbeea206b0933f7552750e6acf5da301ba9284f",
+      "src/apps/logistics/test_currency_foundation.py": "e9b35dcb9c65453c0cbb4f35bcc67ddf0b1d4cc1b4de4b07df7cfe9d716e4786",
+      "src/apps/logistics/test_reviewed_charge_currency.py": "bc1d0bf67cb42ffb24c7487600ca02f21de55bbb7d2a2a915e42c27f5e4ceb59",
+      "ui-lab/logistics-pricing-currency/README.md": "f7326652b5b69adcbf0d7ff3c23e61846f55ced6f0d53ab20e7f8b1d8b99a68f",
+      "ui-lab/logistics-pricing-currency/app.js": "8a836278af05dad298016117fc5adac856eaa3ec08030951cebfd1cda8e620de",
+      "ui-lab/logistics-pricing-currency/evidence/catalogue-populated-1440-light.png": "eed5c051e9f5c8aca549ec9953312449ea56e4da4de23d06c5fd9c5250edecb2",
+      "ui-lab/logistics-pricing-currency/evidence/dashboard-populated-1440-dark.png": "48404986d288c425dc3285b94c614c3c08e0358d85463fe8093a191c576bdb94",
+      "ui-lab/logistics-pricing-currency/evidence/grouping-mixed-1440-light.png": "3a510ea01e06c8c72116f387a2adc3268c059da3efc3b9d98b87505c40ddcbc6",
+      "ui-lab/logistics-pricing-currency/evidence/grouping-rounding-768-dark.png": "122d133d05baafbb45747e80479c6e525daa3e8c2d620e9988b5c908b83fc2ad",
+      "ui-lab/logistics-pricing-currency/evidence/index.html": "b0a5618c66f4b0fe95bf8e00544615b36d0cf9614d6b43728bc2ee182401d552",
+      "ui-lab/logistics-pricing-currency/evidence/invoice-issued-390-light.png": "8c022cdcb3db1edbec3d1c0def6d7bb1bfadd36ec9b18a043cc3df82cbbcf8c0",
+      "ui-lab/logistics-pricing-currency/evidence/locations-inherit-768-light.png": "fb5a0545a5fb8945b8bbfaa8a00a752a8e4d9645b3fb2efe658680b79d3d6a24",
+      "ui-lab/logistics-pricing-currency/evidence/payment-record-390-dark.png": "f78643b4f6584963677b67fe5364a70be69a31081af521fbadaa509b24ddfe56",
+      "ui-lab/logistics-pricing-currency/evidence/rates-history-1440-dark.png": "5efb9f75cb9bf00613deed6df6b3fea33b24893d7bbbe79e77411b4bdcd67fd8",
+      "ui-lab/logistics-pricing-currency/evidence/refund-fee-review-768-light.png": "340bf767d1d2c2f4f6823b0ce89e345d58635256bf401866a75e12a81e78d18f",
+      "ui-lab/logistics-pricing-currency/evidence/registration-charges-390-light.png": "3a33431a72d4ab9e10eed4a8394760cffa85371cb585715a4f7df000a7c345ef",
+      "ui-lab/logistics-pricing-currency/evidence/review-manual-768-dark.png": "671a4300305c7c80ad99924912d9bfc7ff657356398a5bdc2009e126131c7598",
+      "ui-lab/logistics-pricing-currency/evidence/review-reviewed-1440-light.png": "19fc10d41337c93227ffedd557829a46661521f3e9b25f9d8d1a232713527111",
+      "ui-lab/logistics-pricing-currency/evidence/review-shipment-768-light.png": "b346314f7f811ef32cf2cc1bde7c2960551f01cca98281202b19dc0622649da1",
+      "ui-lab/logistics-pricing-currency/evidence/review-stale-390-dark-full.png": "af8b88f2f84909e0142a13b7f8dcd1424f3bbc02d754b2655666327d7af96030",
+      "ui-lab/logistics-pricing-currency/evidence/review-stale-390-dark.png": "6c49c18675c6a749cc472f62070f4937f05c885f270f1f6c4f9193ba12fb031a",
+      "ui-lab/logistics-pricing-currency/evidence/service-verify-768-dark.png": "ca2ade75e8deabfe101e119c09e9dbf1b570e86f2ceb47517ab2f0ff189cd101",
+      "ui-lab/logistics-pricing-currency/evidence/settings-on-1440-light.png": "aa8fded53263e72107813ca6ecfb9a1063c50c706278d9f49e51435c2c11bea9",
+      "ui-lab/logistics-pricing-currency/evidence/settings-single-390-light.png": "55cda067dfec2515ae0a4570c87c9358bca4e250e5bd5a72d51cf0452572e225",
+      "ui-lab/logistics-pricing-currency/evidence/summary.json": "99a464e50d5171d1ac0b795277ecfc9029d6e1d3be15716c8a9829654026629e",
+      "ui-lab/logistics-pricing-currency/fixtures.js": "4d05f3af9ff503d1fa30388e1f8cffa4e9f0a3767fc82e83fdc1b73badee120d",
+      "ui-lab/logistics-pricing-currency/index.html": "ab7785e8a4b0115a8fc2dd8e38125742a5d1c3e3079d8fc76c14c46379af0683",
+      "ui-lab/logistics-pricing-currency/pricing.css": "0b6428dc20c2b4ebe963088e5ed26ffeb2b837617f67ea839102315536f33e01",
+      "ui-lab/logistics-pricing-currency/validate.py": "0f2503b63a151d61f71c66a8027e26dec8ff9a81ac39626d9de032e38219f16e",
+      "ui-lab/previews.json": "ccdb41842bf57b43c356aada74bc6cfc76f184ddac5b37e5751a7960fc4ced30"
+    },
+    "index_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "implementation_checkpoint": {
+    "src/apps/businesses/views.py": "79420eedd625a36563121a024d726b330f84de023073719a9b02645928dc1948",
+    "src/apps/businesses/currency_forms.py": "ed584b1b367bdc0427a74542588c8f9697e871b73baacad5e321385edcb5992c",
+    "src/apps/businesses/currency_services.py": "d56e738317387a38957aee9d0c16b7716a7251bcd068869cd66a7ad225cf44cf",
+    "src/templates/businesses/settings.html": "7d5277630269b51708b215a4f03ab635dec2cc9a2abef2bab5f0ef909650fa1d",
+    "src/templates/businesses/includes/pricing_currency_settings.html": "b6bf9ae7f838b3a208a96acf864ad549a097ab5592edc4a12fd129dd7e25d0c7",
+    "src/apps/logistics/location_forms.py": "10c99000f3b43224620a2124f3a4ad8b4b1d5070d42e35c93764208330478cad",
+    "src/apps/logistics/location_views.py": "0b9e23714d00fc513c665fc3a082cb1727713ade6390c6118c3cf045765a2ef2",
+    "src/templates/logistics/location_settings.html": "23cc0a64161fdd552ca7cdf3ba48e024cb41110e0a7b91ef231a4d534c970471",
+    "src/apps/crm/views.py": "1c632937c24031aa3a2980951a3d8d33f1e63d9fc8da39c440b35ba8f857f9de",
+    "src/apps/crm/forms.py": "092fae7c5fad72a2beff862c64cf0b985ac4db3b51d726b27d41ec232b0a9057",
+    "src/apps/crm/models.py": "a8e360a0875ed28392c7c1bfd4a93f4fd002eadeb6e3417af0417e85da01f543",
+    "src/templates/crm/settings/business_service_list.html": "71f45d14b3239f2bbf3554043165b16cc73b216641e957a02168e845a5972af8",
+    "src/templates/crm/settings/business_service_form.html": "37d97dea5ba3fcb5cdcfb1675dddc8eaa9e57714622b70287b525dc2623a92e7",
+    "src/apps/logistics/billing_forms.py": "ba8fac244ad95d0745b36ae5082627d4a5c4c9b528479f0b7a01cb72fb953c2a",
+    "src/apps/logistics/billing_views.py": "30b05cd011456b40da84b2eb5e3969346b59faaa811dcf22ddb923ee03eeca09",
+    "src/templates/logistics/billing_form.html": "50c3ce0e82ec67ba0982576e846f1091eec565a374df9af0100e0e096d059c67",
+    "src/templates/logistics/includes/charge_price_review.html": "0ffb163436ef146b19b9f79d25a91c35cb4b2e2ccadce8a02fd21f4dd11da901",
+    "src/templates/logistics/parcel_registration.html": "46bc95b1330fc2eb70511034a4ab12767d842880483815c81a3e916cac7f5fb7",
+    "src/templates/logistics/includes/billing.html": "13fb954a637443e3fc59e185fcc621a83947efd868736f450bb6eb2363c13cab",
+    "src/templates/billings/invoice_detail.html": "71142a047aca872c056e24314908a5e8d0de1f28c74eb749fbad21831d20813e",
+    "src/templates/billings/payment_form.html": "45905b2d2cb13ad9e34c642d8081a342567459e3dfd33b0f2cb017c769f90efa",
+    "src/templates/logistics/cancellation_settlement.html": "fe06bb6d09a57ce7c7662f5ff902b3f00bed73ce3ea134acc50fbe65a4e52b1b",
+    "src/apps/logistics/dashboard.py": "019d57160697cd22d7135191ceab21f2cf4c9fc9c14c296bad699d5b3d2fae15",
+    "src/templates/logistics/includes/dashboard_snapshot.html": "2f3f16283a628b96b17d1084ef4c0598f77288998b0dfb880fa5f2d4bab8fd78",
+    "src/apps/logistics/test_pricing_currency_integration.py": "71bcb7dd275ec46adcd597facb727a50c227515271a96e7b74f32dc994ae29f8",
+    "docs/design/pricing-currency-engine/03-implementation-roadmap.md": "7ea3708bb41ff329695c703e951edc899dd0be47a43663b88d5c3bb3da293f8c",
+    "docs/design/pricing-currency-engine/09-phase-1d-integration.md": "e793e3622e24752c2d8e8a2ba4f8689b135e146424593a79742f42c0b98c8a94",
+    "src/apps/businesses/test_services_settings_ui.py": "979900cbc9156653c8783fe1bf70574dd515930e6f64ef57493f67f83380db9d"
+  },
+  "preview": {
+    "kind": "django",
+    "vertical": "LOGISTICS",
+    "synthetic_records": true,
+    "contracts": [
+      "templates",
+      "routes",
+      "authentication",
+      "forms",
+      "permissions"
+    ],
+    "before": {
+      "url": "http://127.0.0.1:8791/businesses/settings/",
+      "source_sha256": "c4f24a7e9dea13af6e9d111ba505e28e01290d02490d491bc1192ebd796aed5b",
+      "initial_fixture_sha256": "64d84d35f08e021e5dfe3afdc10177fac0246f72bdf6a9b6134f981ed1870058",
+      "environment_id": "before"
+    },
+    "after": {
+      "url": "http://127.0.0.1:8792/businesses/settings/",
+      "environment_id": "after",
+      "source_sha256": "30205d4b9453ba22c55cf58b3a459ff9842c59fc69f9a6872dc073f1ab1ad107",
+      "initial_fixture_sha256": "64d84d35f08e021e5dfe3afdc10177fac0246f72bdf6a9b6134f981ed1870058",
+      "candidate_sha256": "450f5584dfbd104c2cc9d35723964aa8bca9e17e7f1b0d0cb6cae8ffbf517282"
+    }
+  },
+  "before_identity_sha256": "78650a75f70d54a33d88645a097f7928e45cbcb16864cc48f69fc3dc91a7dc8f"
+}

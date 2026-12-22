@@ -20,8 +20,8 @@
   </table></div>{% else %}<p class="text-body-secondary">No charges yet.</p>{% endif %}
   {% for currency, amount in billing.totals_by_currency.items %}<p class="fw-semibold">Applicable charges counted once (before tax): {{ currency }} {{ amount|floatformat:2 }}</p>{% endfor %}
   {% if billing.can_manage %}<div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-primary" href="{{ billing.add_url }}">Add charge</a>
-    {% if billing.pending %}<a class="btn btn-phoenix-primary" href="{{ billing.invoice_url }}">Create invoice / Add to existing invoice</a>{% endif %}
+    <a class="btn btn-primary" href="{{ billing.add_url }}">{% if billing.reviewed_pricing %}Review a charge{% else %}Add charge{% endif %}</a>
+    {% if billing.pending %}<a class="btn btn-phoenix-primary" href="{{ billing.invoice_url }}">{% if billing.reviewed_pricing %}Choose charges for one invoice{% else %}Create invoice / Add to existing invoice{% endif %}</a>{% endif %}
   </div>{% endif %}
 </div></section>
 {% endif %}

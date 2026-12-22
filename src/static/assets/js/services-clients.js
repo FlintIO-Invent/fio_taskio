@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
       event.preventDefault();
       const invalid = [...form.querySelectorAll(':invalid')];
       const heading = document.createElement('h2');
-      heading.textContent = 'Client was not saved. Please complete the required fields:';
+      heading.textContent = 'Client was not saved. Please correct the following:';
       const list = document.createElement('ul');
       invalid.forEach(input => {
         openSection(input);

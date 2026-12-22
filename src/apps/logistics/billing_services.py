@@ -9,18 +9,30 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.billings.models import Invoice, InvoiceLine
-from apps.billings.services import create_invoice_for_client, recalculate_invoice_totals
-from apps.businesses.models import Business, BusinessSubscription
+from apps.billings.services import (
+    calculate_tax_amount,
+    create_invoice_for_client,
+    recalculate_invoice_totals,
+)
+from apps.businesses.models import Business, BusinessSubscription, CurrencyConfiguration
 from apps.crm.models import BusinessService, Client
 
 from .charge_identity import logical_charge_key, purpose_key
+from .charge_pricing import (
+    ChargeReviewRequired,
+    calculate_charge_review,
+    check_charge_review,
+    resolve_transaction_currency,
+    review_fingerprint,
+    reviewed_request,
+)
 from .financial_access import (
     require_financial_access,
     require_financial_target,
     require_invoice_access,
 )
 from .location_access import lock_actor_membership
-from .models import LogisticsCharge, LogisticsChargeParcel, Parcel, Shipment
+from .models import ChargePricingEvidence, LogisticsCharge, LogisticsChargeParcel, Parcel, Shipment
 
 
 def require_billing_access(*, business, actor, write=False, target_kind="parcel"):
@@ -78,6 +90,11 @@ def _target(business, parcel=None, shipment=None, *, lock=False, actor=None):
     return target, client
 
 
+def review_charge(**request):
+    """Return a signed, non-writing review using the charge writer's authorization."""
+    return add_charge(**request, _review_only=True)
+
+
 @transaction.atomic
 def add_charge(
     *,
@@ -91,9 +108,13 @@ def add_charge(
     unit_price=None,
     idempotency_key,
     occurrence_reference="",
+    transaction_currency=None,
+    manual_reason="",
+    review_token=None,
     _supersedes=None,
     _coverage_parcels=None,
     _currency_snapshot=None,
+    _review_only=False,
 ):
     current = Business.objects.select_for_update().get(pk=business.pk)
     lock_actor_membership(current, actor)
@@ -126,22 +147,60 @@ def add_charge(
         key = UUID(str(idempotency_key))
     except (ValueError, TypeError, AttributeError) as exc:
         raise ValidationError("A valid charge retry token is required.") from exc
+    previous = LogisticsCharge.objects.filter(business=current, idempotency_key=key).first()
+    previous_evidence = getattr(previous, "pricing_evidence", None)
+    enhanced_replay = previous_evidence is not None and previous_evidence.review_fingerprint
+    configuration = (
+        CurrencyConfiguration.objects.filter(business=current, is_enabled=True).first()
+        if previous is None and _supersedes is None
+        else None
+    )
+    enhanced_inputs = (
+        _review_only
+        or review_token is not None
+        or transaction_currency is not None
+        or manual_reason
+    )
+    service_id = getattr(service, "pk", service)
+    if configuration or enhanced_replay:
+        request, quantity, unit_price, transaction_currency, manual_reason = reviewed_request(
+            business=current,
+            actor=actor,
+            target=target,
+            client=client,
+            key=key,
+            service_id=service_id,
+            description=description,
+            quantity=quantity,
+            unit_price=unit_price,
+            occurrence_reference=occurrence_reference,
+            explicit=transaction_currency,
+            manual_reason=manual_reason,
+        )
+        if enhanced_replay:
+            if (
+                _review_only
+                or not review_token
+                or review_fingerprint(request, review_token) != previous_evidence.review_fingerprint
+            ):
+                raise ValidationError("This retry token has already been used for another charge.")
+            return previous
+    elif enhanced_inputs:
+        if review_token is not None and previous is None and _supersedes is None:
+            raise ChargeReviewRequired(
+                message="Currency configuration changed. Start a new charge review."
+            )
+        raise ValidationError("Multi-currency charge review is unavailable for this operation.")
     saved_service = None
     if service is not None:
-        saved_service = BusinessService.objects.filter(
-            business=current, pk=getattr(service, "pk", service)
-        ).first()
-        if saved_service is None:
+        services = BusinessService.objects.filter(business=current, pk=service_id)
+        saved_service = (services.select_for_update() if configuration else services).first()
+        if saved_service is None or (configuration and not saved_service.is_active):
+            if review_token:
+                raise ChargeReviewRequired(
+                    message="The reviewed service changed. Choose an active service and review again."
+                )
             raise ValidationError("Service is unavailable in this workspace.")
-    price = saved_service.unit_price if saved_service and unit_price is None else unit_price
-    try:
-        quantity, price = Decimal(str(quantity)), Decimal(str(price))
-    except (InvalidOperation, ValueError, TypeError) as exc:
-        raise ValidationError("Enter finite charge quantities and prices.") from exc
-    if not quantity.is_finite() or not price.is_finite() or quantity <= 0 or price < 0:
-        raise ValidationError(
-            "Quantity must be positive and price nonnegative; both must be finite."
-        )
     description = description.strip() or (
         (saved_service.description.strip() or saved_service.name)[:160] if saved_service else ""
     )
@@ -151,17 +210,37 @@ def add_charge(
         service=saved_service,
         description=description,
         quantity=quantity,
-        unit_price=price,
         parcel=target if kind == "parcel" else None,
         shipment=target if kind == "shipment" else None,
         occurrence_reference=occurrence_reference.strip(),
         supersedes=_supersedes,
     )
-    previous = LogisticsCharge.objects.filter(business=current, idempotency_key=key).first()
-    if previous:
-        if any(getattr(previous, name) != value for name, value in fields.items()):
-            raise ValidationError("This retry token has already been used for another charge.")
-        return previous
+    review = None
+    if configuration is None:
+        price = saved_service.unit_price if saved_service and unit_price is None else unit_price
+        try:
+            quantity, price = Decimal(str(quantity)), Decimal(str(price))
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise ValidationError("Enter finite charge quantities and prices.") from exc
+        if not quantity.is_finite() or not price.is_finite() or quantity <= 0 or price < 0:
+            raise ValidationError(
+                "Quantity must be positive and price nonnegative; both must be finite."
+            )
+        fields.update(quantity=quantity, unit_price=price)
+        if previous:
+            if any(getattr(previous, name) != value for name, value in fields.items()):
+                raise ValidationError("This retry token has already been used for another charge.")
+            return previous
+        if (
+            _supersedes is None
+            and saved_service is not None
+            and saved_service.original_currency not in (None, current.currency)
+            and (unit_price is None or price == saved_service.unit_price)
+        ):
+            raise ValidationError(
+                "This service price uses another currency. Enter an agreed business-currency amount "
+                "or use a custom charge."
+            )
     coverage = (
         list(_coverage_parcels)
         if _coverage_parcels is not None
@@ -175,6 +254,31 @@ def add_charge(
         raise ValidationError("Shipment freight requires an explicit nonempty Parcel membership.")
     if any((item.business_id, item.client_id) != (current.pk, client.pk) for item in coverage):
         raise ValidationError("Charge coverage must have one workspace and client.")
+    if configuration:
+        try:
+            review, facts = calculate_charge_review(
+                business=current,
+                actor=actor,
+                configuration=configuration,
+                service=saved_service,
+                quantity=quantity,
+                unit_price=unit_price,
+                explicit=transaction_currency,
+                manual_reason=manual_reason,
+                request=request,
+                coverage=coverage,
+                description=description,
+            )
+        except ValidationError as exc:
+            if review_token:
+                raise ChargeReviewRequired(
+                    message="Review required. " + " ".join(exc.messages)
+                ) from exc
+            raise
+        if _review_only:
+            return review
+        check_charge_review(review_token, request=request, facts=facts, review=review)
+        fields["unit_price"] = review.unit_price
     logical = logical_charge_key(
         parcel_id=target.pk if kind == "parcel" else None,
         shipment_id=target.pk if kind == "shipment" else None,
@@ -217,7 +321,9 @@ def add_charge(
         idempotency_key=key,
         created_by=actor,
         logical_key=logical,
-        currency_snapshot=_currency_snapshot or current.currency,
+        currency_snapshot=review.resolution.code
+        if review
+        else (_currency_snapshot or current.currency),
         currency_is_legacy=bool(_supersedes and _supersedes.currency_is_legacy),
         target_reference=(
             (target.internal_reference or target.tracking_code)
@@ -230,6 +336,33 @@ def add_charge(
         LogisticsChargeParcel(charge=charge, parcel=item)._domain_save(force_insert=True)
     charge.coverage_recorded_at = timezone.now()
     charge._domain_save(update_fields=["coverage_recorded_at"])
+    if review:
+        review.evidence(
+            charge,
+            catalogue_revision=saved_service.updated_at if saved_service else None,
+            manual_reason=manual_reason,
+            review_fingerprint=review_fingerprint(request, review_token),
+        )._domain_save()
+    elif _supersedes:
+        old_evidence = getattr(_supersedes, "pricing_evidence", None)
+        if old_evidence and old_evidence.tax_amount is not None:
+            resolved = resolve_transaction_currency(
+                business=current, actor=actor, configuration=None, confirmed=_supersedes
+            )
+            ChargePricingEvidence(
+                charge=charge,
+                pricing_source=ChargePricingEvidence.Source.MANUAL,
+                original_currency=old_evidence.original_currency,
+                original_unit_price=old_evidence.original_unit_price,
+                catalogue_revision=old_evidence.catalogue_revision,
+                transaction_currency_source=resolved.source,
+                operating_location_id_snapshot=old_evidence.operating_location_id_snapshot,
+                manual_reason=_supersedes.void_reason_reference,
+                tax_rate=old_evidence.tax_rate,
+                tax_amount=calculate_tax_amount(
+                    subtotal=charge.total, tax_rate=old_evidence.tax_rate
+                ),
+            )._domain_save()
     return charge
 
 
@@ -295,6 +428,9 @@ def invoice_charges(*, business, actor, charge_ids, invoice=None):
         raise ValidationError("Invoice charges must share one known saved currency.")
     rates = set()
     for charge in charges:
+        evidence = getattr(charge, "pricing_evidence", None)
+        if evidence and evidence.tax_amount is not None:
+            rates.add(evidence.tax_rate)
         historical = charge.invoice_lines.order_by("-pk").first()
         if historical is None and charge.supersedes_id:
             historical = charge.supersedes.invoice_lines.order_by("-pk").first()
@@ -304,7 +440,7 @@ def invoice_charges(*, business, actor, charge_ids, invoice=None):
             rates.add(historical.invoice.tax_rate_percentage)
     if len(rates) > 1:
         raise ValidationError(
-            "Reissue charges with different saved tax rates on separate Invoices."
+            "Use separate Invoices for charges with different saved tax rates."
         )
     rate = next(iter(rates)) if rates else current.tax_rate
     currency = currencies.pop()

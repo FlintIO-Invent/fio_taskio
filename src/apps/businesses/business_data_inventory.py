@@ -24,6 +24,7 @@ from apps.billings.models import (
 )
 from apps.crm.models import ActivityLog, BusinessService, Client, ImportJob, Lead, ServiceCategory
 from apps.logistics.models import (
+    ChargePricingEvidence,
     LogisticsApplication,
     LogisticsApplicationDecision,
     LogisticsCharge,
@@ -47,8 +48,10 @@ from .models import (
     BusinessSubscription,
     BusinessUser,
     ClarivoPlan,
+    CurrencyRateVersion,
     DemoSeedRecord,
     SubscriptionNotification,
+    SupportedCurrency,
     UserOnboardingState,
     WeeklyAvailability,
 )
@@ -265,6 +268,15 @@ class BusinessDataInventory:
 
 
 DIRECT_BUSINESS_RELATION_REGISTRY: tuple[InventoryRegistration, ...] = (
+    InventoryRegistration(
+        "currency_configuration",
+        "businesses.CurrencyConfiguration",
+        "business",
+        "Business.currency_configuration",
+        InventoryClassification.CASCADE,
+        False,
+        True,
+    ),
     InventoryRegistration(
         "business_invoice_logo",
         "businesses.BusinessInvoiceLogo",
@@ -626,6 +638,24 @@ def build_business_data_inventory(business: Business | int) -> BusinessDataInven
             "demo_seed_records",
             DemoSeedRecord.objects.filter(seed_run__business_id=business_id),
             "Business.demo_seed_run -> owned_records",
+            InventoryClassification.INDIRECT,
+        ),
+        (
+            "supported_currencies",
+            SupportedCurrency.objects.filter(configuration__business_id=business_id),
+            "Business.currency_configuration -> supported currencies",
+            InventoryClassification.INDIRECT,
+        ),
+        (
+            "currency_rate_versions",
+            CurrencyRateVersion.objects.filter(configuration__business_id=business_id),
+            "Business.currency_configuration -> published rate versions",
+            InventoryClassification.INDIRECT,
+        ),
+        (
+            "charge_pricing_evidence",
+            ChargePricingEvidence.objects.filter(charge__business_id=business_id),
+            "Business.logistics_charges -> confirmed pricing evidence",
             InventoryClassification.INDIRECT,
         ),
     ):
@@ -1148,6 +1178,18 @@ def _relationship_integrity_checks(business_id: int) -> tuple[IntegrityCheck, ..
                 )
             )
     checks = tuple(location_checks) + (
+        _blocker_check(
+            "cross_tenant_charge_pricing_rate_version",
+            "ChargePricingEvidence.rate_version -> CurrencyConfiguration.business",
+            ChargePricingEvidence.objects.filter(
+                Q(charge__business_id=business_id)
+                | Q(rate_version__configuration__business_id=business_id),
+                rate_version__isnull=False,
+            )
+            .exclude(charge__business_id=models.F("rate_version__configuration__business_id"))
+            .count(),
+            "The applied exchange rate version belongs to a different workspace.",
+        ),
         _blocker_check(
             "cross_tenant_logistics_conversion_snapshot",
             "logistics.LogisticsApplication.business_id_snapshot -> Business.pk",

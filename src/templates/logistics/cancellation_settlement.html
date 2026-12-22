@@ -13,6 +13,7 @@
   <div class="alert alert-subtle-success">Settlement confirmed by {{ settlement.recorded_by }} · {{ settlement.recorded_at }} · {{ settlement.reason_reference }}</div>
   {% for row in credits %}<div class="card mb-3"><div class="card-body">
     <h3 class="fs-7">{{ row.credit.obligation.line.description }}</h3>
+    <p class="text-body-secondary">Saved settlement currency <strong>{{ row.credit.obligation.currency }}</strong></p>
     <p>Original Parcel obligation: {{ row.credit.obligation.currency }} {{ row.credit.obligation.total|floatformat:2 }} · Credit: {{ row.credit.total|floatformat:2 }} · Total retained: {{ row.retained|floatformat:2 }}</p>
     <p>Original price before tax: {{ row.credit.obligation.subtotal|floatformat:2 }} · Tax retained: {{ row.retained_tax|floatformat:2 }} · Service charge retained: {{ row.service_charge|floatformat:2 }}</p>
     <p><a href="{% url 'invoice_detail' row.invoice.pk %}">{{ row.invoice.invoice_number }}</a> · Full Invoice adjusted obligation: {{ row.balance.adjusted_total|floatformat:2 }} · Customer debt: {{ row.balance.outstanding|floatformat:2 }} · Refund due: {{ row.balance.refund_due|floatformat:2 }}</p>

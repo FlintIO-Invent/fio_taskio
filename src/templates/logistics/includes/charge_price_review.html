@@ -1,0 +1,29 @@
+<section class="col-12 col-xl-5" aria-labelledby="charge-price-review-title">
+  <div class="card"><div class="card-body">
+    <h3 id="charge-price-review-title" class="fs-7">Price review</h3>
+    {% if review %}
+      {% with currency=review.resolution.code %}
+        <p class="text-body-secondary mb-1">Total including tax</p>
+        <p id="reviewed-charge-total" tabindex="-1" class="fs-5 fw-bold mb-3">{{ currency }} {{ review.total|floatformat:2 }}</p>
+        <dl class="row g-2 border-top border-translucent pt-3 mb-3">
+          {% if review.original_currency %}<dt class="col-7">Original tariff</dt><dd class="col-5 text-end mb-0">{{ review.original_currency }} {{ review.original_unit_price|floatformat:2 }}</dd>{% endif %}
+          <dt class="col-7">{% if review.pricing_source == 'manual' %}Agreed unit price{% else %}Reviewed unit price{% endif %}</dt><dd class="col-5 text-end mb-0">{{ currency }} {{ review.unit_price|floatformat:2 }}</dd>
+          <dt class="col-7">Quantity</dt><dd class="col-5 text-end mb-0">{{ review.quantity|floatformat:"-2" }}</dd>
+          <dt class="col-7">Subtotal</dt><dd class="col-5 text-end mb-0">{{ currency }} {{ review.subtotal|floatformat:2 }}</dd>
+          <dt class="col-7">Tax ({{ review.tax_rate|floatformat:"-2" }}%)</dt><dd class="col-5 text-end mb-0">{{ currency }} {{ review.tax_amount|floatformat:2 }}</dd>
+          {% if review.discount_amount is not None %}<dt class="col-7">Discount</dt><dd class="col-5 text-end mb-0">{{ currency }} {{ review.discount_amount|floatformat:2 }}</dd>{% endif %}
+        </dl>
+        {% if review.reference_currency %}
+          <details class="mb-3"><summary class="fw-semibold py-2">Exchange rate details</summary>
+            <p class="mb-0">Published version {{ review_version }} · Reference {{ review.reference_currency }}<br>
+              One {{ review.original_currency }} uses {{ review.source_rate }} {{ review.reference_currency }}.
+              One {{ currency }} uses {{ review.target_rate }} {{ review.reference_currency }}.</p>
+          </details>
+        {% endif %}
+        <button type="submit" class="btn btn-dark" name="pricing_action" value="confirm">
+          {% if stale_review %}Confirm refreshed charge{% else %}Confirm charge{% endif %}
+        </button>
+      {% endwith %}
+    {% else %}<p class="text-body-secondary mb-0">Review the amount to see the transaction currency, unit price and tax before saving.</p>{% endif %}
+  </div></div>
+</section>

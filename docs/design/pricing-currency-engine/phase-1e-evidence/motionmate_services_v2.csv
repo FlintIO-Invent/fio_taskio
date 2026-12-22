@@ -1,0 +1,3 @@
+name,unit_price,currency,description,tax_rate,category,is_active,external_code,is_bookable_online,default_duration_minutes,booking_buffer_minutes,public_description,requires_manual_confirmation
+Standard parcel handling,125.00,USD,Example fixed tariff,10.00,Example freight,true,EXAMPLE-01,false,,,,true
+Standard freight handling,75.00,USD,Example fixed tariff,,Example freight,true,EXAMPLE-02,false,,,,true

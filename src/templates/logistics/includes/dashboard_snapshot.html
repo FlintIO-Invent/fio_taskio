@@ -31,10 +31,25 @@
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
           <h4 class="mb-1" id="logistics-finance-heading">Finance overview</h4>
-          <p class="text-body-tertiary fs-9 mb-0">Invoice values in {{ current_business.currency }}. Monthly totals use {{ current_business.timezone }}.</p>
+          <p class="text-body-tertiary fs-9 mb-0">{% if logistics_multi_currency_finance %}Grouped by saved invoice currency.{% else %}Invoice values in {{ current_business.currency }}.{% endif %} Monthly totals use {{ current_business.timezone }}.</p>
         </div>
         <a class="btn btn-sm btn-phoenix-primary" href="{% url 'invoice_list' %}"><span class="fa-solid fa-file-invoice-dollar me-2" aria-hidden="true"></span>View Invoices</a>
       </div>
+      {% if logistics_multi_currency_finance %}
+      <div class="card"><div class="card-body py-2">
+        {% for totals in finance_currency_totals %}
+        <section class="py-3{% if not forloop.last %} border-bottom border-translucent{% endif %}">
+          <h5 class="fs-8">{{ totals.currency }}</h5>
+          <dl class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-2 mb-0">
+            <div class="col"><dt>Invoiced this month</dt><dd class="mb-0">{{ totals.currency }} {{ totals.invoiced_this_month_total|floatformat:2 }}</dd></div>
+            <div class="col"><dt>Outstanding</dt><dd class="mb-0">{{ totals.currency }} {{ totals.outstanding_invoice_total|floatformat:2 }}</dd></div>
+            <div class="col"><dt>Net payments received</dt><dd class="mb-0">{{ totals.currency }} {{ totals.paid_invoice_total|floatformat:2 }}</dd></div>
+            <div class="col"><dt>Draft invoice value</dt><dd class="mb-0">{{ totals.currency }} {{ totals.draft_invoice_total|floatformat:2 }}</dd></div>
+          </dl>
+        </section>
+        {% empty %}<p class="text-body-secondary mb-0 py-3">No invoice totals are available within your billing access.</p>{% endfor %}
+      </div></div>
+      {% else %}
       <div class="row g-3">
         {% include 'logistics/includes/kpi_card.html' with label='Invoiced This Month' value=invoiced_this_month_total|money:current_business icon='fa-chart-line' tone='primary' description='Verified issued invoices created this calendar month, after credits.' columns='col-12 col-sm-6 col-xl-3' only %}
         {% include 'logistics/includes/kpi_card.html' with label='Outstanding Balances' value=outstanding_invoice_total|money:current_business icon='fa-hourglass-half' tone='warning' description='Verified outstanding obligations after payments and credits.' columns='col-12 col-sm-6 col-xl-3' only %}
@@ -48,6 +63,7 @@
         {% include 'logistics/includes/kpi_card.html' with label='Draft Invoice Value' value=totals.draft_invoice_total|money:totals.billing_business icon='fa-file-circle-plus' tone='info' description='Draft invoices awaiting issue, across all dates.' columns='col-12 col-sm-6 col-xl-3' only %}
         {% endfor %}
       </div>
+      {% endif %}
       <!-- {% include 'billings/includes/finance_totals.html' %} -->
       {% if payment_review_invoice_count %}<p class="text-body-secondary mt-3 mb-0">{{ payment_review_invoice_count }} Invoice balance{{ payment_review_invoice_count|pluralize }} need{{ payment_review_invoice_count|pluralize:'s,' }} accounting review. Unverified balances are shown separately and excluded from collectible totals.</p>{% endif %}
       <section class="card mt-3 p-0" id="logistics-refunds" aria-labelledby="logistics-refunds-title">

@@ -26,7 +26,10 @@ def location_settings(request, location_id=None):
     )
     if request.method == "POST" and form.is_valid():
         try:
-            save_location(business=business, actor=request.user, location=item, **form.cleaned_data)
+            fields = form.cleaned_data.copy()
+            if "default_currency" not in request.POST:
+                fields.pop("default_currency", None)
+            save_location(business=business, actor=request.user, location=item, **fields)
         except ValidationError as exc:
             form.add_error(None, exc)
         else:

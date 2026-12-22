@@ -203,6 +203,92 @@ class BusinessInvoiceLogo(TimeStampedModel):
     png_data = models.BinaryField(max_length=512 * 1024)
 
 
+class CurrencyConfigurationQuerySet(models.QuerySet):
+    def delete(self):
+        raise ValidationError("Currency configuration is retained until workspace purge.")
+
+
+class CurrencyConfiguration(TimeStampedModel):
+    """Opt-in for the Logistics currency foundation. The Business owns the operating default."""
+
+    objects = CurrencyConfigurationQuerySet.as_manager()
+    business = models.OneToOneField(
+        Business, on_delete=models.CASCADE, related_name="currency_configuration"
+    )
+    is_enabled = models.BooleanField(default=False)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Currency configuration is retained until workspace purge.")
+
+
+class SupportedCurrency(models.Model):
+    configuration = models.ForeignKey(
+        CurrencyConfiguration, on_delete=models.CASCADE, related_name="supported_currencies"
+    )
+    code = models.CharField(max_length=3, choices=Business.Currency.choices)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("configuration", "code"), name="businesses_supported_currency_unique"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(code__in=Business.Currency.values),
+                name="businesses_supported_currency_known",
+            ),
+        ]
+
+
+class CurrencyRateVersionQuerySet(CurrencyConfigurationQuerySet):
+    def update(self, **kwargs):
+        raise ValidationError("Published exchange rates are immutable.")
+
+    def bulk_update(self, objs, fields, **kwargs):
+        raise ValidationError("Published exchange rates are immutable.")
+
+    def bulk_create(self, objs, **kwargs):
+        raise ValidationError("Publish exchange rates through the currency service.")
+
+
+class CurrencyRateVersion(models.Model):
+    """A complete publication of supplied rates, stored as exact decimal strings."""
+
+    objects = CurrencyRateVersionQuerySet.as_manager()
+    configuration = models.ForeignKey(
+        CurrencyConfiguration, on_delete=models.CASCADE, related_name="rate_versions"
+    )
+    number = models.PositiveIntegerField()
+    reference_currency = models.CharField(max_length=3, choices=Business.Currency.choices)
+    rates = models.JSONField(default=dict, blank=True)
+    published_by_id_snapshot = models.PositiveBigIntegerField()
+    published_at = models.DateTimeField(auto_now_add=True)
+    reason = models.CharField(max_length=160)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("configuration", "number"), name="businesses_currency_rate_version_unique"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(number__gt=0, reference_currency__in=Business.Currency.values),
+                name="businesses_currency_rate_version_valid",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        raise ValidationError("Publish exchange rates through the currency service.")
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Published exchange rates are retained until workspace purge.")
+
+    def _publish(self):
+        if not self._state.adding or self.pk is not None:
+            raise ValidationError("Published exchange rates are immutable.")
+        self.full_clean()
+        super().save(force_insert=True)
+
+
 class BusinessDataOperation(models.Model):
     class Mode(models.TextChoices):
         DEACTIVATE = "deactivate", "Deactivate"
