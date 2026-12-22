@@ -233,8 +233,8 @@ class ServicesClientsPresentationTests(ServicesFixture, TestCase):
         self.assertTrue(Invoice.objects.filter(pk=invoice.pk).exists())
         self.assertTrue(Appointment.objects.filter(pk=appointment.pk).exists())
 
-    def test_financial_review_and_pagination_reuse_existing_partial(self):
-        for i in range(8):
+    def test_financial_review_and_pagination_in_client_invoice_list(self):
+        for i in range(22):
             Invoice.objects.create(
                 business=self.business,
                 client=self.customer,
@@ -244,9 +244,9 @@ class ServicesClientsPresentationTests(ServicesFixture, TestCase):
                 subtotal="240.00",
             )
         first = self.client.get(self.detail_url)
-        self.assertTemplateUsed(first, "crm/main/client_invoice.html")
+        self.assertTemplateUsed(first, "crm/services/clients/invoices.html")
         self.assertContains(first, "Unverified — review required")
-        self.assertEqual(len(first.context["client_invoices"]), 6)
+        self.assertEqual(len(first.context["client_invoices"]), 20)
         second = self.client.get(self.detail_url, {"invoice_page": 2})
         self.assertEqual(len(second.context["client_invoices"]), 2)
 

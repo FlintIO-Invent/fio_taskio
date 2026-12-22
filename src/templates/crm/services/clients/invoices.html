@@ -1,0 +1,70 @@
+<section class="card" id="client-invoices" aria-labelledby="client-invoices-title">
+  <header class="card-header mm-sc-section-header">
+    <div>
+      <h2 id="client-invoices-title">Invoices</h2>
+      <p class="mm-sc-supporting">
+        {% if client_invoices.paginator.count %}
+          Showing {{ client_invoices.start_index }}–{{ client_invoices.end_index }} of {{ client_invoices.paginator.count }} invoice{{ client_invoices.paginator.count|pluralize }}
+        {% else %}0 invoices{% endif %}
+      </p>
+    </div>
+    {% if role_access.can_manage_invoices and module_access.invoicing and workspace_can_modify %}
+      <a class="btn btn-phoenix-secondary" href="{% url 'invoice_create_from_client' client.pk %}">Create Invoice</a>
+    {% endif %}
+  </header>
+
+  {% if client_invoices %}
+    <table class="mm-sc-invoice-table" role="table">
+      <caption class="visually-hidden">Invoice history for this client</caption>
+      <thead role="rowgroup"><tr role="row">
+        <th role="columnheader" scope="col">Invoice</th>
+        <th role="columnheader" scope="col">Created</th>
+        <th role="columnheader" scope="col">Original invoice total</th>
+        <th role="columnheader" scope="col">Status</th>
+        <th role="columnheader" scope="col">Actions</th>
+      </tr></thead>
+      <tbody role="rowgroup">
+        {% for invoice in client_invoices %}{% with financial=invoice.presentation %}
+          <tr role="row">
+            <td role="cell" data-label="Invoice">
+              <a class="mm-sc-record-name" href="{% url 'invoice_detail' invoice.pk %}">{{ invoice.invoice_number }}</a>
+            </td>
+            <td role="cell" data-label="Created">
+              {{ invoice.created_at|date:'M j, Y' }}
+              <span class="mm-sc-supporting d-block">{{ financial.email_note }}</span>
+            </td>
+            <td role="cell" data-label="Original invoice total">
+              <strong>{{ financial.currency }} {{ financial.original_total|floatformat:2 }}</strong>
+              <span class="mm-sc-supporting d-block">
+                {% if financial.review_required %}Unverified — review required{% else %}Balance due: {{ financial.currency }} {{ financial.balance_due|floatformat:2 }}{% endif %}
+              </span>
+              {% if financial.balance.refund_due %}
+                <span class="mm-sc-supporting d-block">Refund due: {{ financial.currency }} {{ financial.balance.refund_due|floatformat:2 }}</span>
+              {% endif %}
+            </td>
+            <td role="cell" data-label="Status"><div class="d-flex flex-wrap gap-1">
+              {% include 'billings/includes/invoice_status.html' with financial=financial only %}
+            </div></td>
+            <td role="cell">
+              <a class="btn btn-phoenix-secondary" href="{% url 'invoice_detail' invoice.pk %}" aria-label="View invoice {{ invoice.invoice_number }}">View Invoice</a>
+            </td>
+          </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+    {% if client_invoices.has_other_pages %}
+      <nav class="mm-sc-pagination" aria-label="Client invoice pages">
+        <span class="mm-sc-supporting">Page {{ client_invoices.number }} of {{ client_invoices.paginator.num_pages }}</span>
+        <div class="mm-sc-actions">
+          {% if client_invoices.has_previous %}<a class="btn btn-phoenix-secondary" rel="prev" href="?{% if client_invoice_page_query %}{{ client_invoice_page_query }}&amp;{% endif %}invoice_page={{ client_invoices.previous_page_number }}#client-invoices">Previous</a>{% endif %}
+          {% if client_invoices.has_next %}<a class="btn btn-phoenix-secondary" rel="next" href="?{% if client_invoice_page_query %}{{ client_invoice_page_query }}&amp;{% endif %}invoice_page={{ client_invoices.next_page_number }}#client-invoices">Next</a>{% endif %}
+        </div>
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="card-body">
+      <h3>No invoices to display</h3>
+      <p class="mm-sc-supporting mb-0">No invoices are available for this client within your billing access.</p>
+    </div>
+  {% endif %}
+</section>
