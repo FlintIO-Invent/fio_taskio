@@ -16,8 +16,68 @@
       {% endif %}
 </form></section>
   {% if review_invoices %}<section class="review-notice"><h2>Accounting review</h2><p>Unverified balances are excluded from collectible amounts. Verify payment evidence before requesting payment.</p>{% for invoice in review_invoices %}{% with financial=invoice.presentation %}<p><a href="{% url 'invoice_detail' invoice.pk %}">{{ invoice.invoice_number }}</a> · {{ financial.currency }} {{ financial.unverified_balance|floatformat:2 }} unverified · {{ financial.note }}</p>{% endwith %}{% endfor %}<a class="btn btn-phoenix-secondary" href="?status=REVIEW{% if current_lifecycle %}&amp;lifecycle={{ current_lifecycle|urlencode }}{% endif %}">View review invoices</a></section>{% endif %}
-  <section class="card"><header class="card-header"><div><h2>Invoice directory</h2><p class="supporting">{{ invoices|length }} invoice{{ invoices|length|pluralize }} in this view</p></div></header>
-    {% if invoices %}<table class="invoice-table"><caption class="visually-hidden">Invoices in the current Services workspace</caption><thead><tr><th scope="col">Invoice & client</th><th scope="col">Invoice / payment status</th><th scope="col">Original total / balance due</th><th scope="col">Created & email</th><th scope="col">Actions</th></tr></thead><tbody>{% for invoice in invoices %}{% with financial=invoice.presentation %}<tr data-invoice-id="{{ invoice.pk }}"><td data-label="Invoice & client"><a class="record-title" href="{% url 'invoice_detail' invoice.pk %}">{{ invoice.invoice_number }}</a><strong>{{ invoice.client.first_name }} {{ invoice.client.last_name }}</strong><span class="supporting">{{ invoice.client.company_name }}</span></td><td data-label="Status"><div class="badges">{% include 'billings/includes/invoice_status.html' with financial=financial only %}</div></td><td data-label="Amounts"><strong>{{ financial.original_total|money:financial.billing_business }}</strong><span class="supporting">{% if financial.review_required %}Unverified — review required{% else %}Balance due: {{ financial.balance_due|money:financial.billing_business }}{% endif %}</span>{% if financial.balance.refund_due %}<span class="supporting">Refund due: {{ financial.balance.refund_due|money:financial.billing_business }}</span>{% endif %}</td><td data-label="Created & email">{{ invoice.created_at|date:'M d, Y' }}<span class="supporting">{{ financial.email_note }}</span></td><td><div class="row-actions"><a class="btn btn-phoenix-secondary" aria-label="View invoice {{ invoice.invoice_number }}" href="{% url 'invoice_detail' invoice.pk %}">View</a>{% if role_access.can_manage_invoices and workspace_can_modify and invoice.status == 'DRAFT' %}<a class="btn btn-phoenix-secondary" aria-label="Edit invoice {{ invoice.invoice_number }}" href="{% url 'invoice_edit' invoice.pk %}">Edit</a>{% endif %}{% if role_access.can_delete_invoices and workspace_can_modify and invoice.status == 'DRAFT' %}<form method="post" action="{% url 'invoice_delete' invoice.pk %}" data-invoice-confirm="Delete draft {{ invoice.invoice_number }}? This cannot be undone.">{% csrf_token %}<button class="btn btn-outline-danger" type="submit" aria-label="Delete invoice {{ invoice.invoice_number }}">Delete</button></form>{% endif %}</div></td></tr>{% endwith %}{% endfor %}</tbody></table>{% else %}<div class="empty"><h3>No invoices found</h3><p class="supporting">              {% if current_status == 'OUTSTANDING' %}
+  <section class="card">
+    <header class="card-header">
+      <div>
+        <h2>Invoice directory</h2>
+        <p class="supporting">{% if invoice_page.paginator.count %}Showing {{ invoice_page.start_index }}–{{ invoice_page.end_index }} of {{ invoice_page.paginator.count }} invoice{{ invoice_page.paginator.count|pluralize }}{% else %}0 invoices{% endif %}</p>
+      </div>
+    </header>
+    {% if invoice_rows %}
+      <table class="invoice-table" role="table">
+        <caption class="visually-hidden">Invoices in the current Services workspace</caption>
+        <thead role="rowgroup"><tr role="row">
+          <th role="columnheader" scope="col">Invoice &amp; client</th>
+          <th role="columnheader" scope="col">Created</th>
+          <th role="columnheader" scope="col">Total amount</th>
+          <th role="columnheader" scope="col">Status</th>
+          <th role="columnheader" scope="col">Actions</th>
+        </tr></thead>
+        <tbody role="rowgroup">
+          {% for invoice, financial in invoice_rows %}
+            <tr role="row" data-invoice-id="{{ invoice.pk }}">
+              <td role="cell" data-label="Invoice &amp; client">
+                <a class="record-title" href="{% url 'invoice_detail' invoice.pk %}">{{ invoice.invoice_number }}</a>
+                <strong>{% include 'billings/services/invoices/client_name.html' with client=invoice.client %}</strong>
+                {% if invoice.client.company_name and invoice.client.first_name or invoice.client.company_name and invoice.client.last_name %}<span class="supporting">{{ invoice.client.company_name }}</span>{% endif %}
+              </td>
+              <td role="cell" data-label="Created">
+                {{ invoice.created_at|date:'M d, Y' }}
+                <span class="supporting">{{ financial.email_note }}</span>
+              </td>
+              <td role="cell" data-label="Total amount">
+                <strong>{{ financial.original_total|money:financial.billing_business }}</strong>
+                <span class="supporting">{% if financial.review_required %}Unverified — review required{% else %}Balance due: {{ financial.balance_due|money:financial.billing_business }}{% endif %}</span>
+                {% if financial.balance.refund_due %}<span class="supporting">Refund due: {{ financial.balance.refund_due|money:financial.billing_business }}</span>{% endif %}
+              </td>
+              <td role="cell" data-label="Status"><div class="badges">{% include 'billings/includes/invoice_status.html' with financial=financial only %}</div></td>
+              <td role="cell" data-label="Actions">
+                <div class="row-actions">
+                  <a class="btn btn-phoenix-secondary" aria-label="View invoice {{ invoice.invoice_number }}" href="{% url 'invoice_detail' invoice.pk %}">View</a>
+                  {% if role_access.can_manage_invoices and workspace_can_modify and invoice.status == 'DRAFT' %}
+                    <a class="btn btn-phoenix-secondary" aria-label="Edit invoice {{ invoice.invoice_number }}" href="{% url 'invoice_edit' invoice.pk %}">Edit</a>
+                  {% endif %}
+                  {% if role_access.can_delete_invoices and workspace_can_modify and invoice.status == 'DRAFT' %}
+                    <form method="post" action="{% url 'invoice_delete' invoice.pk %}" data-invoice-confirm="Delete draft {{ invoice.invoice_number }}? This cannot be undone.">{% csrf_token %}
+                      <button class="btn btn-outline-danger" type="submit" aria-label="Delete invoice {{ invoice.invoice_number }}">Delete</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if invoice_page.has_other_pages %}
+        <nav class="invoice-pagination" aria-label="Invoice pages">
+          <span class="supporting">Page {{ invoice_page.number }} of {{ invoice_page.paginator.num_pages }}</span>
+          <div class="action-group">
+            {% if invoice_page.has_previous %}<a class="btn btn-phoenix-secondary" rel="prev" href="?{% if invoice_page_query %}{{ invoice_page_query }}&amp;{% endif %}page={{ invoice_page.previous_page_number }}">Previous</a>{% else %}<span class="btn btn-phoenix-secondary disabled" aria-disabled="true">Previous</span>{% endif %}
+            {% if invoice_page.has_next %}<a class="btn btn-phoenix-secondary" rel="next" href="?{% if invoice_page_query %}{{ invoice_page_query }}&amp;{% endif %}page={{ invoice_page.next_page_number }}">Next</a>{% else %}<span class="btn btn-phoenix-secondary disabled" aria-disabled="true">Next</span>{% endif %}
+          </div>
+        </nav>
+      {% endif %}
+{% else %}<div class="empty"><h3>No invoices found</h3><p class="supporting">              {% if current_status == 'OUTSTANDING' %}
                 No unpaid or partially paid invoices found.
               {% elif current_status == 'UNPAID' %}
                 No unpaid invoices found.

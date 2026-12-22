@@ -3,7 +3,7 @@
   {% if field.field.widget.input_type == 'checkbox' %}
     <label class="mm-sc-check" for="{{ field.id_for_label }}">{% booking_widget field %}<span>{{ field.label }}</span></label>
   {% else %}
-    <label class="form-label" for="{{ field.id_for_label }}"{% if address_label %} data-address-label="{{ address_label }}"{% endif %}>{{ field.label|cut:" (optional)" }} <span class="mm-sc-optional">({% if field.field.required %}required{% else %}optional{% endif %})</span></label>
+    <label class="form-label" for="{{ field.id_for_label }}"{% if address_label %} data-address-label="{{ address_label }}"{% endif %}>{{ field.label|cut:" (optional)" }}</label>
     {% booking_widget field %}
   {% endif %}
   {% if field.help_text %}<p class="form-text" id="{{ field.auto_id }}_helptext"{% if address_label == 'postal' %} data-address-help="postal"{% endif %}>{{ field.help_text }}</p>{% elif address_label == 'postal' %}<p class="form-text d-none" id="{{ field.auto_id }}_helptext" data-address-help="postal"></p>{% endif %}

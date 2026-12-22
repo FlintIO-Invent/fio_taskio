@@ -17,12 +17,12 @@
           <div class="row g-3">
             {% for field in new_client_form %}
               <div class="{% if field.name == 'street_address' or field.name == 'company_name' %}col-12{% else %}col-12 col-md-6{% endif %}">
-                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if current_business.vertical != 'SERVICE' and field.field.required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
                 {{ field }}
               </div>
             {% endfor %}
           </div>
-          <p class="small text-body-secondary mt-3 mb-0">All fields are required. You can complete the rest of the client profile later.</p>
+          <p class="small text-body-secondary mt-3 mb-0">{% if current_business.vertical == 'SERVICE' %}Enter a first name, last name, or company name.{% else %}All fields are required. You can complete the rest of the client profile later.{% endif %}</p>
         </div>
         <div class="modal-footer">
           <button class="btn btn-phoenix-secondary" type="button" data-bs-dismiss="modal">Cancel</button>

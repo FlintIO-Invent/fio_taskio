@@ -686,7 +686,7 @@ class BillingBusinessScopingTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("email", response.json()["errors"])
-        self.assertIn("street_address", response.json()["errors"])
+        self.assertNotIn("street_address", response.json()["errors"])
         self.assertFalse(Client.objects.filter(first_name="Nadia").exists())
 
     def test_invoice_quick_create_client_is_post_only(self):

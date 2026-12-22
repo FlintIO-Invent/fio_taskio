@@ -137,11 +137,11 @@ class ServicesClientsPresentationTests(ServicesFixture, TestCase):
         self.assertContains(response, "Client was not saved. Please correct the following:")
         self.assertFalse(Client.objects.filter(email="invalid").exists())
 
-    def test_individual_still_requires_company_and_create_country_rules_are_authoritative(self):
-        response = self.client.post(
-            self.create_url, self.values(client_type="INDIVIDUAL", company_name="")
+    def test_create_needs_an_identity_and_keeps_country_rules_authoritative(self):
+        response = self.client.post(self.create_url, {"email": "no-name@example.test"})
+        self.assertFormError(
+            response.context["form"], None, "Enter a first name, last name, or company name."
         )
-        self.assertFormError(response.context["form"], "company_name", "This field is required.")
         response = self.client.post(
             self.create_url,
             self.values(country="Netherlands", district="Amsterdam", postal_code="1012ab"),
@@ -151,6 +151,22 @@ class ServicesClientsPresentationTests(ServicesFixture, TestCase):
         self.assertEqual(customer.country, "Netherlands")
         self.assertEqual(customer.district, "Amsterdam")
         self.assertEqual(customer.postal_code, "1012 AB")
+
+    def test_manual_and_prefixed_inline_create_accept_minimal_details(self):
+        response = self.client.post(self.create_url, {"company_name": "Name only studio"})
+        self.assertRedirects(response, reverse("staff_client_list"))
+        created = Client.objects.get(business=self.business, company_name="Name only studio")
+        self.assertEqual((created.email, created.phone, created.street_address), ("", "", ""))
+        self.assertEqual(created.client_status, Client.ClientStatus.ACTIVE)
+
+        response = self.client.post(
+            reverse("staff_client_quick_create"), {"new_client-company_name": "Inline studio"}
+        )
+        self.assertEqual(response.status_code, 201)
+        payload = response.json()["client"]
+        self.assertEqual(payload["label"], "Inline studio")
+        self.assertEqual(payload["email"], "")
+        self.assertTrue(Client.objects.filter(pk=payload["id"], business=self.business).exists())
 
     def test_cross_tenant_assignee_and_client_remain_unavailable(self):
         other = Business.objects.create(name="Foreign", slug="foreign-clients-ui")

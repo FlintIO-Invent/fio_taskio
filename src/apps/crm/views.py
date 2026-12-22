@@ -1241,7 +1241,10 @@ def staff_lead_create(request: HttpRequest) -> HttpResponse:
         "form": form,
         "page_title": "Create a new service request",
         "submit_label": "Create service request",
-        "new_client_form": QuickClientForm(prefix="new_client"),
+        "new_client_form": QuickClientForm(
+            prefix="new_client",
+            minimal_details=current_business.vertical == Business.Vertical.SERVICE,
+        ),
     }
 
     return render(request, "crm/forms/lead_create.html", context)
@@ -1332,7 +1335,9 @@ def staff_client_create(request: HttpRequest) -> HttpResponse:
         form = QuickClientForm(request.POST, prefix="new_client")
     else:
         form = PrivateClientForm(
-            request.POST if request.method == "POST" else None, business=current_business
+            request.POST if request.method == "POST" else None,
+            business=current_business,
+            minimal_details=current_business.vertical == Business.Vertical.SERVICE,
         )
     if business_limit_reached(current_business, "clients"):
         if parcel_flow:
@@ -1390,7 +1395,11 @@ def staff_client_create(request: HttpRequest) -> HttpResponse:
 @require_http_methods(["POST"])
 def staff_client_quick_create(request: HttpRequest) -> JsonResponse:
     """Add a client without leaving an appointment or service request draft."""
-    form = QuickClientForm(request.POST, prefix="new_client")
+    form = QuickClientForm(
+        request.POST,
+        prefix="new_client",
+        minimal_details=request.current_business.vertical == Business.Vertical.SERVICE,
+    )
     if not form.is_valid():
         return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
 
@@ -1415,7 +1424,7 @@ def staff_client_quick_create(request: HttpRequest) -> JsonResponse:
         {
             "client": {
                 "id": client.pk,
-                "label": str(client),
+                "label": form.client_label,
                 **{name: getattr(client, name) for name in form.fields},
             }
         },
@@ -1507,8 +1516,13 @@ def staff_client_update(request: HttpRequest, client_id: int) -> HttpResponse:
     current_business = request.current_business
     client = get_object_or_404(_client_queryset_for_business(current_business), pk=client_id)
 
+    form = PrivateClientForm(
+        request.POST if request.method == "POST" else None,
+        instance=client,
+        business=current_business,
+        minimal_details=current_business.vertical == Business.Vertical.SERVICE,
+    )
     if request.method == "POST":
-        form = PrivateClientForm(request.POST, instance=client, business=current_business)
         if form.is_valid():
             client = form.save(commit=False)
             client.business = current_business
@@ -1518,9 +1532,6 @@ def staff_client_update(request: HttpRequest, client_id: int) -> HttpResponse:
             return redirect("staff_client_detail", client_id=client.id)
         else:
             messages.error(request, "Please correct the errors below.")
-    else:
-        form = PrivateClientForm(instance=client, business=current_business)
-
     context: dict[str, Any] = {
         "client": client,
         "form": form,
