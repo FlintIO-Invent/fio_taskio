@@ -1,18 +1,40 @@
-{% load money %}
+{% load money tz %}
 <div class="content mm-services-invoices" data-invoice-workspace="list">
   <header class="page-header"><div><p class="eyebrow">Motionmate Services</p><h1>Invoices</h1><p class="supporting">Manage invoices, recorded payments and customer documents.</p></div><div class="action-group">{% if role_access.can_manage_invoices and workspace_can_modify %}<a class="btn btn-primary" href="{% url 'invoice_create' %}"><span aria-hidden="true">+</span> Create Invoice</a>{% endif %}</div></header>
   {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</div>{% endfor %}
   {% if not workspace_can_modify %}<div class="alert alert-info">This workspace is read-only. You can still view available invoices and PDFs.</div>{% endif %}
-  <section class="card panel-body" aria-label="Invoice filters"><form method="get" action="{% url 'invoice_list' %}" class="filter-grid"><div><label class="form-label" for="invoice-lifecycle">Invoice status</label><select class="form-select" id="invoice-lifecycle" name="lifecycle"><option value="">All invoice statuses</option><option value="DRAFT"{% if current_lifecycle == 'DRAFT' %} selected{% endif %}>Draft</option><option value="SENT"{% if current_lifecycle == 'SENT' or current_lifecycle == 'ISSUED' %} selected{% endif %}>Issued</option><option value="CANCELLED"{% if current_lifecycle == 'CANCELLED' %} selected{% endif %}>Cancelled</option></select></div><div><label class="form-label" for="invoice-status">Payment / accounting</label><select class="form-select" id="invoice-status" name="status"><option value="">All payment states</option>{% for value,label in status_choices %}<option value="{{ value }}"{% if current_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="action-group"><button class="btn btn-primary" type="submit">Apply filters</button><a class="btn btn-phoenix-secondary" href="{% url 'invoice_list' %}">Reset</a></div>      {% if current_status == 'OUTSTANDING' %}
-        <p class="text-body-secondary fs-9 mt-3 mb-0">Issued invoices with an unpaid or partially paid balance, based on recorded payments and credits.</p>
+  <section class="card panel-body" aria-label="Invoice filters">
+    <form method="get" action="{% url 'invoice_list' %}" class="filter-grid">
+      {% for key, values in request.GET.lists %}
+        {% if key != 'lifecycle' and key != 'status' and key != 'from_date' and key != 'to_date' and key != 'page' %}
+          {% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        {% endif %}
+      {% endfor %}
+      <div><label class="form-label" for="invoice-lifecycle">Invoice status</label><select class="form-select" id="invoice-lifecycle" name="lifecycle"><option value="">All invoice statuses</option><option value="DRAFT"{% if current_lifecycle == 'DRAFT' %} selected{% endif %}>Draft</option><option value="SENT"{% if current_lifecycle == 'SENT' or current_lifecycle == 'ISSUED' %} selected{% endif %}>Issued</option><option value="CANCELLED"{% if current_lifecycle == 'CANCELLED' %} selected{% endif %}>Cancelled</option></select></div>
+      <div><label class="form-label" for="invoice-status">Payment / accounting</label><select class="form-select" id="invoice-status" name="status"><option value="">All payment states</option>{% for value,label in status_choices %}<option value="{{ value }}"{% if current_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      {% for field in invoice_date_filter %}
+        <div>
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<div class="field-error" role="alert">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <p class="field-help wide mt-0">Filter by creation date in {{ invoice_date_filter.business_timezone }}. Enter one date for a single day, or both for a range.</p>
+      <div class="action-group wide">
+        <button class="btn btn-primary" type="submit">Apply filters</button>
+        <a class="btn btn-phoenix-secondary" href="{% url 'invoice_list' %}">Reset</a>
+        {% if invoice_date_filter.has_changed %}<a class="btn btn-phoenix-secondary" href="{% url 'invoice_list' %}{% if invoice_date_reset_query %}?{{ invoice_date_reset_query }}{% endif %}">Reset dates</a>{% endif %}
+      </div>
+      {% if current_status == 'OUTSTANDING' %}
+        <p class="text-body-secondary fs-9 wide mb-0">Issued invoices with an unpaid or partially paid balance, based on recorded payments and credits.</p>
       {% elif current_status == 'UNPAID' %}
-        <p class="text-body-secondary fs-9 mt-3 mb-0">Issued invoices with an outstanding balance and no net payment recorded.</p>
+        <p class="text-body-secondary fs-9 wide mb-0">Issued invoices with an outstanding balance and no net payment recorded.</p>
       {% elif current_status == 'PARTIAL' %}
-        <p class="text-body-secondary fs-9 mt-3 mb-0">Issued invoices with some payment recorded and a remaining balance.</p>
+        <p class="text-body-secondary fs-9 wide mb-0">Issued invoices with some payment recorded and a remaining balance.</p>
       {% elif current_status == 'REFUNDED' %}
-        <p class="text-body-secondary fs-9 mt-3 mb-0">Invoices with recorded refunds, including partial refunds.</p>
+        <p class="text-body-secondary fs-9 wide mb-0">Invoices with recorded refunds, including partial refunds.</p>
       {% elif current_status == 'REFUND_DUE' %}
-        <p class="text-body-secondary fs-9 mt-3 mb-0">Invoices awaiting a recorded return of funds after cancellation settlement.</p>
+        <p class="text-body-secondary fs-9 wide mb-0">Invoices awaiting a recorded return of funds after cancellation settlement.</p>
       {% endif %}
 </form></section>
   {% if review_invoices %}<section class="review-notice"><h2>Accounting review</h2><p>Unverified balances are excluded from collectible amounts. Verify payment evidence before requesting payment.</p>{% for invoice in review_invoices %}{% with financial=invoice.presentation %}<p><a href="{% url 'invoice_detail' invoice.pk %}">{{ invoice.invoice_number }}</a> · {{ financial.currency }} {{ financial.unverified_balance|floatformat:2 }} unverified · {{ financial.note }}</p>{% endwith %}{% endfor %}<a class="btn btn-phoenix-secondary" href="?status=REVIEW{% if current_lifecycle %}&amp;lifecycle={{ current_lifecycle|urlencode }}{% endif %}">View review invoices</a></section>{% endif %}
@@ -42,7 +64,7 @@
                 {% if invoice.client.company_name and invoice.client.first_name or invoice.client.company_name and invoice.client.last_name %}<span class="supporting">{{ invoice.client.company_name }}</span>{% endif %}
               </td>
               <td role="cell" data-label="Created">
-                {{ invoice.created_at|date:'M d, Y' }}
+                {% timezone invoice_date_filter.business_timezone %}{{ invoice.created_at|date:'M d, Y' }}{% endtimezone %}
                 <span class="supporting">{{ financial.email_note }}</span>
               </td>
               <td role="cell" data-label="Total amount">
@@ -54,6 +76,7 @@
               <td role="cell" data-label="Actions">
                 <div class="row-actions">
                   <a class="btn btn-phoenix-secondary" aria-label="View invoice {{ invoice.invoice_number }}" href="{% url 'invoice_detail' invoice.pk %}">View</a>
+                  <a class="btn btn-phoenix-secondary" aria-label="Preview invoice {{ invoice.invoice_number }} (opens in a new tab)" href="{% url 'invoice_preview' invoice.pk %}" target="_blank" rel="noopener">Preview</a>
                   {% if role_access.can_manage_invoices and workspace_can_modify and invoice.status == 'DRAFT' %}
                     <a class="btn btn-phoenix-secondary" aria-label="Edit invoice {{ invoice.invoice_number }}" href="{% url 'invoice_edit' invoice.pk %}">Edit</a>
                   {% endif %}
@@ -77,7 +100,12 @@
           </div>
         </nav>
       {% endif %}
-{% else %}<div class="empty"><h3>No invoices found</h3><p class="supporting">              {% if current_status == 'OUTSTANDING' %}
+{% else %}<div class="empty"><h3>No invoices found</h3><p class="supporting">
+              {% if invoice_date_filter.errors %}
+                Correct the date filters to show invoices.
+              {% elif invoice_date_filter.has_changed %}
+                No invoices match these filters.
+              {% elif current_status == 'OUTSTANDING' %}
                 No unpaid or partially paid invoices found.
               {% elif current_status == 'UNPAID' %}
                 No unpaid invoices found.

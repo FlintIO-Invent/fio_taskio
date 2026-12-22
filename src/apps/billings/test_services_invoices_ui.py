@@ -1,5 +1,7 @@
 """Real Services forms retain routes, posted names, tenant context and action guards."""
 
+from datetime import UTC, datetime
+from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
 
 from django.template.loader import render_to_string
@@ -10,6 +12,7 @@ from apps.businesses.models import Business
 from apps.crm.models import Client
 
 from . import tests as fixtures
+from .forms import InvoiceDateFilterForm
 from .models import Invoice
 
 
@@ -94,6 +97,48 @@ class ServicesInvoiceUITests(TestCase):
             ("", "", "", ""),
         )
 
+    def test_business_local_date_filter_applies_before_paging_and_preserves_filters(self):
+        self.business.timezone = "America/Lower_Princes"
+        self.business.save(update_fields=["timezone"])
+        invoices = Invoice.objects.bulk_create(
+            [
+                Invoice(business=self.business, client=self.client_record, invoice_number=f"DATE-{i}")
+                for i in range(21)
+            ]
+        )
+        inside = datetime(2026, 12, 22, 3, 59, tzinfo=UTC)
+        Invoice.objects.filter(pk__in=[invoice.pk for invoice in invoices]).update(created_at=inside)
+        Invoice.objects.filter(pk=self.invoice.pk).update(
+            created_at=datetime(2026, 12, 22, 4, tzinfo=UTC)
+        )
+        response = self.client.get(
+            reverse("invoice_list"),
+            {"from_date": "2026-12-21", "lifecycle": "DRAFT", "page": 2},
+        )
+        self.assertEqual(response.context["invoice_page"].paginator.count, 21)
+        self.assertEqual(list(response.context["invoices"]), invoices[:1])
+        self.assertContains(response, 'from_date=2026-12-21&amp;lifecycle=DRAFT&amp;page=1')
+        self.assertEqual(response.context["invoice_date_reset_query"], "lifecycle=DRAFT")
+
+    def test_invoice_preview_uses_read_access_and_preserves_draft(self):
+        self.invoice.notes = "Notes included in the customer document"
+        self.invoice.save(update_fields=["notes"])
+        before = Invoice.objects.filter(pk=self.invoice.pk).values().get()
+        url = reverse("invoice_preview", args=[self.invoice.pk])
+        self.client.force_login(self.viewer_user)
+        response = self.client.get(url)
+        self.assertContains(response, self.invoice.notes)
+        self.assertContains(response, "Total Amount")
+        self.assertNotContains(response, ">Draft<")
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertNotIn("Content-Disposition", response.headers)
+        self.assertEqual(self.client.post(url).status_code, 405)
+        foreign_url = reverse("invoice_preview", args=[self.other_invoice.pk])
+        self.assertEqual(self.client.get(foreign_url).status_code, 404)
+        self.assertEqual(Invoice.objects.filter(pk=self.invoice.pk).values().get(), before)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
     def test_logistics_does_not_load_services_assets(self):
         # Access the shared templates with an existing request/context; rendering proves
         # vertical dispatch without manufacturing Logistics subscription/access grants.
@@ -130,3 +175,32 @@ class InvoiceClientLinkTemplateTests(SimpleTestCase):
                     },
                 )
                 self.assertNotIn("href=", html)
+
+
+class InvoiceDateFilterTests(SimpleTestCase):
+    def test_single_day_uses_local_boundaries_across_daylight_saving(self):
+        business = Business(timezone="Europe/Amsterdam")
+        for field in ("from_date", "to_date"):
+            with self.subTest(field=field):
+                invoices = Mock()
+                form = InvoiceDateFilterForm({field: "2026-03-29"}, business=business)
+                form.filter_invoices(invoices)
+                invoices.filter.assert_called_once_with(
+                    created_at__gte=datetime(2026, 3, 28, 23, tzinfo=UTC)
+                )
+                invoices.filter.return_value.filter.assert_called_once_with(
+                    created_at__lt=datetime(2026, 3, 29, 22, tzinfo=UTC)
+                )
+
+    def test_invalid_dates_and_reversed_ranges_do_not_return_unfiltered_invoices(self):
+        business = Business(timezone="UTC")
+        for data in (
+            {"from_date": "2026-02-30"},
+            {"from_date": "2026-03-29", "to_date": "2026-03-28"},
+        ):
+            with self.subTest(data=data):
+                invoices = Mock()
+                form = InvoiceDateFilterForm(data, business=business)
+                self.assertIs(form.filter_invoices(invoices), invoices.none.return_value)
+                self.assertFalse(form.is_valid())
+                invoices.filter.assert_not_called()
