@@ -221,10 +221,13 @@ def render_services_invoice_pdf(context):
     for text in (financial.note, financial.refund_note, *financial.issues):
         if text:
             closing.extend([Spacer(1, 12), paragraph(text, small)])
-    if context["include_notes"] and invoice.notes:
+    footer = invoice.document_footer
+    if footer:
+        closing.extend([Spacer(1, 20), paragraph(footer)])
+    elif context["include_notes"] and invoice.notes:
         closing.extend([Spacer(1, 20), paragraph("Notes", heading), paragraph(invoice.notes)])
-    # Keep a short closing section together; long Notes remain splittable.
-    if len(invoice.notes or "") < 1800:
+    # Keep a short closing section together; longer text remains splittable.
+    if len(footer or invoice.notes or "") < 1800:
         story.append(KeepTogether(closing))
     else:
         story.extend(closing)

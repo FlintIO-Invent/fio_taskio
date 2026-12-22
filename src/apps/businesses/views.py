@@ -390,6 +390,10 @@ def business_settings(request: HttpRequest) -> HttpResponse:
                 try:
                     with transaction.atomic():
                         current = Business.objects.select_for_update().get(pk=business.pk)
+                        if (
+                            "invoice_footer" not in form.fields or "invoice_footer" not in request.POST
+                        ):
+                            form.instance.invoice_footer = current.invoice_footer
                         if current.vertical == Business.Vertical.LOGISTICS:
                             from .currency_services import validate_business_currency_change
 

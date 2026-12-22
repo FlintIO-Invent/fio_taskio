@@ -30,6 +30,35 @@ class ServicesInvoiceDocumentTests(SimpleTestCase):
             self.assertIn("Total Amount", content)
         self.assertEqual(self.invoice.status, "DRAFT")
 
+    def test_customer_documents_escape_footer_and_keep_saved_notes(self):
+        self.invoice.status = Invoice.Status.DRAFT
+        self.business.invoice_footer = "Registration <12345>\nCompany information"
+        original_notes = self.invoice.notes
+        for include_notes in (True, False):
+            _, _, text, html = self.rendered(include_notes=include_notes)
+            self.assertIn("Registration <12345>", text)
+            self.assertIn("Registration &lt;12345&gt;<br>Company information", html)
+            for content in (text, html):
+                self.assertNotIn("Synthetic invoice note.", content)
+        self.assertEqual(self.invoice.notes, original_notes)
+
+    def test_legacy_published_documents_and_blank_snapshots_keep_notes_rules(self):
+        self.business.invoice_footer = "New registration details"
+        for status, snapshot, email_count in (
+            (Invoice.Status.SENT, None, 0),
+            (Invoice.Status.DRAFT, None, 1),
+            (Invoice.Status.SENT, "", 0),
+        ):
+            with self.subTest(status=status, snapshot=snapshot, email_count=email_count):
+                self.invoice.status = status
+                self.invoice.invoice_footer_snapshot = snapshot
+                self.invoice.email_send_count = email_count
+                for content in self.rendered()[2:]:
+                    self.assertNotIn("New registration details", content)
+                    self.assertIn("Synthetic invoice note.", content)
+                for content in self.rendered(include_notes=False)[2:]:
+                    self.assertNotIn("Synthetic invoice note.", content)
+
     def test_long_notes_and_descriptions_wrap_and_keep_page_identity(self):
         self.lines *= 55
         self.lines[0].description = "Long uninterrupted description " + "Example" * 50
